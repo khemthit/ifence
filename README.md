@@ -176,7 +176,7 @@ SIGN_IDENTITY="My Certificate" ./build-dmg.sh
 - A fenced folder stays fenced when you rename it. A copy made with `cp -R` is fenced too, and so is what comes out of an archive made with `tar` or `ditto`. The mark gets lost with `zip` and `rsync -a`. Copies and archives made in Finder were not tried.
 - If you move a synced item into a fenced folder, it probably disappears from iCloud too.
 - All of a folder can only stay out as one if iFence looks after the folder around it. That is not possible when it looks after this folder itself already, or after another one in the folder around it. Then it keeps out everything that lies in the folder, one by one: the empty folder stays in iCloud, and a new file in it can be in iCloud for a moment, or longer if iFence is not open.
-- When very many files leave iCloud at once, macOS works on that for a long time: on one Mac for more than an hour after 10.6 GB. For some minutes of it, no app there could show the window for opening or saving a file. That ends by itself. Leave the Mac on and online.
+- When very many files leave iCloud at once, macOS works on that for a long time: on one Mac it got through about 30,000 files an hour. For some minutes of it, no app there could show the window for opening or saving a file. That ends by itself. Leave the Mac on and online.
 - If you exclude `.git`, iCloud no longer holds your history. Push it somewhere first.
 - `?` and `[a-z]` stand for one character, also in Thai. In git, they stand for one byte.
 
