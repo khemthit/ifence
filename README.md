@@ -16,14 +16,18 @@ The app says "keep out of iCloud". The command line tool and this page also say 
 
 ## The app
 
-You need the Command Line Tools (`xcode-select --install`), not Xcode. The app is built for macOS 13 or later, but so far it has only run on macOS 27.3.
+Download `iFence.dmg` from the [newest release](https://github.com/khemthit/ifence/releases/latest) and open it. In the window that opens, drag iFence to Applications. Then open it there. The app is built for macOS 13 or later, for Macs with Apple silicon and with Intel. With iCloud Drive it has only been used on macOS 27.3. On macOS 15, 26 and 27.0, a script has tried the main steps, on Macs without iCloud, and with Intel only on macOS 15.
+
+**macOS blocks it at first,** because Apple has not checked it. Click Done (Cancel before macOS 15), not Move to Trash. Then open System Settings > Privacy & Security, scroll down to Security and click Open Anyway. The button stays there for about an hour. macOS warns once more. This time choose to open it, and enter an administrator's password if it asks. All of this comes again with every update.
+
+**To build it yourself,** you need the Command Line Tools (`xcode-select --install`), not Xcode. macOS does not block what was built on the same Mac.
 
 ```
 ./build-dmg.sh
 open build/iFence.dmg
 ```
 
-In the window that opens, drag iFence to Applications. Then open it there. Opened right in the window, it only tells you to drag it first, and quits. If the first command fails on an older macOS, run `./build-app.sh` instead and drag `build/iFence.app` to Applications.
+If the first command fails on an older macOS, run `./build-app.sh` instead and drag `build/iFence.app` to Applications.
 
 **The first time,** press Choose Folder… and pick the folder with your projects, or all of iCloud Drive. The window lists what does not need iCloud, with its size. Take a tick away to leave something in iCloud. If macOS asks whether iFence may use iCloud Drive, allow it. iFence still changes nothing before you press the button at the bottom, and Cancel changes nothing at all. To be careful, go through "Check it on your iCloud Drive" with a test folder first.
 
@@ -52,9 +56,7 @@ Turn this entry on once: open the app, right-click any folder in Finder, choose 
 
 To add the folder with your projects, drag it onto the window instead, or choose Add Folder…. If iFence looks after the folder around it already, it asks about that one. If you drag a file, or a folder such as `node_modules`, the app opens the page of the folder around it and ticks it there. What you drop on the icon of the app counts as Keep Out of iCloud.
 
-**To update,** eject the old disk image if it is still open. Then click the icon in the menu bar and choose Quit iFence, because macOS does not replace an app that is running. Drag the new version to Applications in the same way and choose Replace. Then open it again.
-
-**To give the app to others,** send them `iFence.dmg`. It is for Macs with Apple silicon and with Intel. Apple has not checked this app, so macOS blocks it on a Mac that downloaded it. There, click Done (Cancel before macOS 15), not Move to Trash. Then open System Settings > Privacy & Security, scroll down to Security and click Open Anyway. The button stays there for about an hour. macOS warns once more. This time choose to open it, and enter an administrator's password if it asks. All of this comes again with every update.
+**To update,** download the newest release. iFence never looks for one by itself. Get Info in Finder shows which version you have. Eject the old disk image if it is still open. Then click the icon in the menu bar and choose Quit iFence, because macOS does not replace an app that is running. Drag the new version to Applications in the same way and choose Replace. Then open it again.
 
 ## The command line tool
 
@@ -149,7 +151,7 @@ These need a real iCloud account, a click in Finder, a restart or a second Mac, 
 
 | Question | What is known | How to find out | If it fails |
 |---|---|---|---|
-| Does the app open on a Mac that downloaded the disk image? | macOS blocks it at first, as "The app" explains. The app starts on both kinds of processor, but Intel was only tried through Rosetta | Download the disk image on another Mac and follow the steps | Build it on that Mac with `./build-app.sh`, then drag `build/iFence.app` to Applications |
+| Does the app open on a Mac that downloaded the disk image? | macOS blocks it at first, as "The app" explains. The app runs on Macs with both kinds of processor, but on none of them had a browser downloaded it | Download the disk image on another Mac and follow the steps | Build it on that Mac with `./build-app.sh`, then drag `build/iFence.app` to Applications |
 | Does the app stay without a window when macOS opens it at login? | macOS tells an app when it is opened at login, and iFence then opens no window. This was tried with the message that macOS sends, not with a real login | Step 7 above | Close the window. Nothing else is different |
 | Does Open at Login keep working after you rebuild the app? | An app that is signed ad hoc is a different app for macOS after every change to its code. An identical build in the same folder stays the same app. After you move the project, it may count as a different one | Turn it on, change something, rebuild, replace the app, restart | Turn Open at Login off and on again, add the app yourself in System Settings > General > Login Items, or sign with your own certificate |
 | Does macOS ask again for access to iCloud Drive, Desktop or Documents after a rebuild? | Probably, for the same reason | Rebuild after a change and open the app | Allow it again, or sign with your own certificate. If macOS refuses access without asking, `tccutil reset All local.ifence` makes it ask again |
@@ -202,7 +204,7 @@ find "/path/to/the folder" -xattrname local.ifence -exec xattr -d 'com.apple.fil
 ./test.sh
 ```
 
-This runs everything that can be tested without iCloud. It takes a few minutes the first time, and less after that. GitHub runs it as well, for every push to `main` and every pull request (`.github/workflows/ci.yml`). It shows no window and leaves your settings alone. `swift test` runs only the tests of the code. Linker warnings about a missing search path or a newer version of macOS are normal with the Command Line Tools. A warning about a reentrant operation in an `NSTableView` delegate comes from the lists of SwiftUI itself.
+This runs everything that can be tested without iCloud. It takes a few minutes the first time, and less after that. GitHub runs it as well, for every push to `main` and every pull request (`.github/workflows/ci.yml`). It shows no window and leaves your settings alone. But somebody has to be logged in at the screen of the Mac, because the pages of the app are drawn all the same. `swift test` runs only the tests of the code. Linker warnings about a missing search path or a newer version of macOS are normal with the Command Line Tools. A warning about a reentrant operation in an `NSTableView` delegate comes from the lists of SwiftUI itself.
 
 | Folder | Content |
 |---|---|
@@ -215,6 +217,14 @@ This runs everything that can be tested without iCloud. It takes a few minutes t
 | `installer` | The window of the disk image: its picture, and in `window-layout`, a `.DS_Store` of Finder, its size and the places of the icons. And `_ifence`, which tells zsh what the Tab key completes |
 
 `./build-app.sh` builds only the app, for this Mac, into `build/iFence.app`.
+
+**To release a version,** commit everything on `main`, then enter this with the new number. The tag needs the v and three numbers, otherwise nothing happens:
+
+```
+git push origin main && git tag v1.2.0 main && git push origin v1.2.0
+```
+
+GitHub then runs the tests, builds `iFence.dmg` and puts it on the page of releases, with the text in `.github/release-notes.md` (`.github/workflows/release.yml`). That takes about a quarter of an hour, and the page Actions shows how far it is. If anything fails, nothing is published. If that was only chance, choose Re-run failed jobs there. Otherwise repair it and take the next number, because the old tag stays. The app gets the number of the tag. What you build yourself has the number 1.0.
 
 The truth is on disk. A fenced item has the ignore attribute and `local.ifence` with the time. An approved rule file has `local.ifence.approved` with a fingerprint of its content and its folder, so a copy in another folder has to be approved there. For each watched folder, the app stores its path, the number by which macOS finds it again after a move, and the rules that you approved last, so that it can show what others have changed. It also stores whether it is paused. That is all.
 
