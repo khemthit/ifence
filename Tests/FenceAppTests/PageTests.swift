@@ -456,7 +456,7 @@ extension ScreenTests {
 
     @Test func puttingBack() async throws {
         try await addProjects()
-        let (desk, ui) = window(), plan = desk.page(of: temp["Projects"]), before = temp.snapshot().filter { $0.contains("/Projects") }
+        let (desk, ui) = window(), plan = desk.page(of: temp["Projects"]), before = temp.snapshot()
         try await see(ui, "New ones stay out too.", ready: "website/.next")
         let place = ui.place(of: "website/.next")
         for _ in 1...2 {
@@ -465,7 +465,7 @@ extension ScreenTests {
             #expect(!ui.shows("disappear") && ui.type(.escape))
             try #require(await ui.wait { !ui.hasSheet && ui.isOn("website/.next") })
         }
-        #expect(ui.place(of: "website/.next").origin == place.origin && temp.snapshot().filter { $0.contains("/Projects") } == before)
+        #expect(ui.place(of: "website/.next").origin == place.origin && temp.snapshot() == before)
         #expect(ui.press("website/.next"))
         try await see(ui, ready: "Put 1 Item Back in iCloud")
         #expect(ui.type(.return))   // nothing leaves iCloud by it

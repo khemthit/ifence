@@ -128,8 +128,7 @@ extension TempFolder {
             if status.st_mode & S_IFMT == S_IFREG { line += " content=\((try? Data(contentsOf: URL(fileURLWithPath: path)))?.hashValue ?? 0)" }
             lines.append(line)
             guard status.st_mode & S_IFMT == S_IFDIR else { return }
-            // The settings of a test lie in there too, and macOS writes them whenever it likes.
-            for name in ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).sorted() where name != "settings.plist" { add(path + "/" + name) }
+            for name in ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).sorted() { add(path + "/" + name) }
         }
         add(path)
         return lines

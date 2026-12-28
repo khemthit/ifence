@@ -665,7 +665,7 @@ import Testing
     /// The people it is shared with lose it, and nobody would look for that in a grey line that is always there.
     @Test func whatIsSharedSaysSo() async throws {
         temp.folder("Drive/Team"); temp.folder("Drive/Movies")
-        let sharing = Model(defaults: UserDefaults(suiteName: temp["sharing"])!, isInICloud: { _ in true }, isShared: { $0.hasSuffix("/Team") }, notify: { _ in }), plan = Plan(model: sharing)
+        let sharing = Model(defaults: Settings(), isInICloud: { _ in true }, isShared: { $0.hasSuffix("/Team") }, notify: { _ in }), plan = Plan(model: sharing)
         await plan.choose(temp["Drive"], whole: temp["Drive/Team"])
         #expect(plan.consequence.prefix(2) == ["Files stay on this Mac but disappear from iCloud and your other devices. This Mac then has the only copy. The people you share it with lose it too.",
                                                "You can put it back at any time, but may have to share it again."])

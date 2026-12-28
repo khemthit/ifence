@@ -3,11 +3,20 @@ import FenceCore
 import Testing
 @testable import FenceApp
 
+/// Settings in memory, in the form that macOS would write. The real ones live in another program: on a busy Mac, what was just set can still read as before.
+final class Settings: UserDefaults {
+    private var kept: [String: Data] = [:]
+    override func object(forKey name: String) -> Any? { kept[name].map { try! PropertyListSerialization.propertyList(from: $0, format: nil) } }
+    override func set(_ value: Any?, forKey name: String) {
+        kept[name] = value.map { try! PropertyListSerialization.data(fromPropertyList: $0, format: .binary, options: 0) }
+    }
+}
+
 /// The app without its windows, on a temporary folder. Settings, iCloud check and notifications are stand-ins.
 @MainActor final class World {
     let temp = TempFolder()
     var notices: [Notice] = []
-    lazy var defaults = UserDefaults(suiteName: temp["settings"])!
+    var defaults: UserDefaults = Settings()
     private(set) var model: Model!
     /// Only after `launch`: the notifications of macOS that it listens to reach every one of them, in all tests.
     private(set) var app: AppDelegate!
@@ -992,14 +1001,21 @@ private final class Opened: @unchecked Sendable {
         #expect(world.notices.isEmpty)
     }
 
+    /// In the real settings, where another program finds them, as the next start does.
     @Test func storesOnlyFoldersAndSettings() async throws {
+        world.defaults = UserDefaults(suiteName: temp["settings"])!
+        world.launch()
         temp.folder("Projects/node_modules")
         try await world.add("Projects")
         temp.folder("Projects/later/node_modules")
         try #require(await wait { model.itemCount == 2 })
         model.setPaused(true)
-        #expect(world.defaults.stringArray(forKey: "folders") == [temp["Projects"]] && world.defaults.bool(forKey: "paused"))
-        let stored = try #require(world.defaults.persistentDomain(forName: temp["settings"]))
+        var stored: [String: Any] = [:]
+        #expect(await wait {
+            let output = try? run("/usr/bin/defaults", ["export", temp["settings"], "-"]).output
+            stored = output.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as? [String: Any] ?? [:]
+            return stored["folders"] as? [String] == [temp["Projects"]] && stored["paused"] as? Bool == true
+        })
         #expect(Set(stored.keys) == ["folders", "paused", "approved", "numbers"])
     }
 }

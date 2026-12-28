@@ -441,15 +441,14 @@ import Testing
         try await world.add("Projects", rules: "node_modules/\ndist/\n")
         let plan = await page(), rows = plan.rows
         try #require(await wait { world.folder("Projects")?.isKnown == true })
-        func snapshot() -> [String] { temp.snapshot(changeTimes: true).filter { $0.contains("/Projects") } }   // the settings lie beside it
-        let before = snapshot()
+        let before = temp.snapshot(changeTimes: true)
         plan.set(try item("a/node_modules", in: plan), isOn: false)
         try plan.click("dist"); try plan.click("Python packages and caches")
         plan.add(["build/"])
         await plan.look()
         #expect(plan.canConfirm && plan.rows != rows)
         await plan.reset()
-        #expect(plan.ticks == Plan.Ticks() && plan.rows == rows && plan.isOnlyInformation && plan.message == nil && snapshot() == before)
+        #expect(plan.ticks == Plan.Ticks() && plan.rows == rows && plan.isOnlyInformation && plan.message == nil && temp.snapshot(changeTimes: true) == before)
     }
 
     /// The next click may come before the page has looked.
