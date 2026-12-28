@@ -129,6 +129,7 @@ import Testing
     /// For a person to look at, when the environment names a folder for it. `sheet` is drawn over the page.
     func picture(_ name: String, sheet: UI? = nil) {
         guard let folder = ProcessInfo.processInfo.environment["FENCE_PICTURES"], let view = window.contentView?.superview else { return }
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         for (suffix, look) in [("", NSAppearance.Name.aqua), ("-dark", .darkAqua)] {
             window.appearance = NSAppearance(named: look)
             sheet?.window.appearance = window.appearance
@@ -151,7 +152,7 @@ import Testing
                 edge.stroke()
                 NSGraphicsContext.restoreGraphicsState()
             }
-            try? page.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(folder)/\(name)\(suffix).png"))
+            #expect(throws: Never.self) { try page.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(folder)/\(name)\(suffix).png")) }
         }
         window.appearance = NSAppearance(named: .aqua)
     }

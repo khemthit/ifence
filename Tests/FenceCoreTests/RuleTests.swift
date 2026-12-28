@@ -49,6 +49,7 @@ private func ignores(_ rules: String, _ path: String) -> Bool {
         ("*\n!*/\n!keep", "a/b", true), ("*\n!*/\n!keep", "a/keep", false),
         ("d/\n!d/keep", "d/keep", true), ("foo/*\n!foo/bar", "foo/bar", false),
         ("a\n!a\na", "a", true),
+        ("/a?b", "a/b", false), ("\\Ax", "ax", false), ("[A-C]x", "ax", true), ("[a-]x", "-x", true), ("[[:no:]a]x", "ax", false),
     ])
     func matchesLikeGit(rules: String, path: String, expected: Bool) {
         #expect(ignores(rules, path) == expected)
@@ -163,7 +164,11 @@ private func ignores(_ rules: String, _ path: String) -> Bool {
         return result
     }
 
-    @Test(arguments: styles.indices)
+    /// Before 2.54, for example on macOS 26, git also takes `ab` itself for `/ab**/*`. With random rules, that would fail now and then.
+    static let gitIsOlder = (try? run("/usr/bin/git", ["--version"], environment: quiet)).map { String(decoding: $0.output, as: UTF8.self) }?
+        .compare("git version 2.54", options: .numeric) == .orderedAscending
+
+    @Test(.disabled(if: gitIsOlder, "git is older than 2.54"), arguments: styles.indices)
     func agreesOnRandomCases(style index: Int) throws {
         let style = Self.styles[index]
         let seed = ProcessInfo.processInfo.environment["FENCE_SEED"].flatMap(UInt64.init) ?? UInt64.random(in: 0...999_999)

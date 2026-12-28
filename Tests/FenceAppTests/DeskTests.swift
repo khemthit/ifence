@@ -894,10 +894,8 @@ import Testing
         #expect(desk.paths == [temp.path] && desk.page(of: temp.path).ticked == ["Org"])
         await desk.replace(temp.path, with: [temp["Org/Projects"]])
         let plan = desk.page(of: temp["Org/Projects"])
-        async let isAdded: Void = desk.confirm(plan)
-        while !plan.isApplying { await Task.yield() }
-        await desk.open([temp["Org/Projects"]], as: .keepOut)
-        await isAdded
+        let first = Task { await desk.confirm(plan) }, second = Task { await desk.open([temp["Org/Projects"]], as: .keepOut) }
+        await first.value; await second.value
         #expect(desk.paths == [temp["Org/Projects"]] && model.folders.count == 1)
         // On a page that still waits, the same question stands there once more, and nothing says that it was done.
         try await world.add("Drive/Projects"); temp.folder("Drive/Shop")
@@ -1245,19 +1243,19 @@ import Testing
 
     /// Removing a folder touches no file. What is out of iCloud goes back only if the user wants that.
     @Test(arguments: [false, true]) func removingAFolder(putsBack: Bool) async throws {
-        for number in 0..<400 { temp.folder("Projects/x/\(number)/y") }   // or the moment below is too short on a busy Mac
         temp.folder("Projects/node_modules"); temp.folder("Projects/web/.venv")
         try await world.add("Projects", rules: "node_modules/\n.venv/\n")
         try #require(await wait { model.itemCount == 2 })
         let list = try String(contentsOfFile: temp["Projects/.icloudignore"], encoding: .utf8)
         if putsBack {
-            async let work: Void = model.putBack(temp["Projects"])
-            #expect(await glimpse { model.changes > 0 })
-            #expect(model.outcome?.title == "2 items go back to iCloud" && model.outcome?.words == "This can take a while.")   // at once, because it can
-            // Whatever ends the app now, the next start still knows the folder, and what the user has said yes to in it.
-            let next = Model(defaults: world.defaults, notify: { _ in })
-            #expect(next.folders.map(\.path) == [temp["Projects"]] && next.approvedRules.count == 1)
-            await work
+            let work = Task { await model.putBack(temp["Projects"]) }
+            await Task {   // while it is under way
+                #expect(model.outcome?.title == "2 items go back to iCloud" && model.outcome?.words == "This can take a while.")   // at once, because it can
+                // Whatever ends the app now, the next start still knows the folder, and what the user has said yes to in it.
+                let next = Model(defaults: world.defaults, notify: { _ in })
+                #expect(model.changes > 0 && next.folders.map(\.path) == [temp["Projects"]] && next.approvedRules.count == 1)
+            }.value
+            await work.value
         } else {
             model.stopWatching(temp["Projects"])
         }

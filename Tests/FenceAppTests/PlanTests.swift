@@ -1,3 +1,4 @@
+import Combine
 import FenceCore
 import Foundation
 import Testing
@@ -453,14 +454,12 @@ import Testing
 
     /// The next click may come before the page has looked.
     @Test func cancelCountsAtOnce() async throws {
-        for number in 0..<400 { temp.folder("Projects/x/\(number)/y") }   // or the moment below is too short on a busy Mac
         temp.folder("Projects/a/node_modules")
         try await world.add("Projects", rules: "node_modules/\n!/a/node_modules/**\n!/a/node_modules/\n")
         let plan = await page(), one = try item("a/node_modules", in: plan)
         plan.set(one, isOn: true)
         let cancel = Task { await plan.reset() }
-        #expect(await glimpse { plan.isBusy })
-        #expect(!plan.isOn(one) && !plan.hasChanges)
+        #expect(await Task { plan.isBusy && !plan.isOn(one) && !plan.hasChanges }.value)
         await cancel.value
     }
 
@@ -1126,6 +1125,13 @@ import Testing
         #expect(plan.status.title == "A list in “Projects” cannot be read" && plan.status.words.contains("Until it can be read, new items in there go to iCloud."))
         temp.folder("Projects/api/node_modules"); temp.folder("Projects/web/node_modules")
         #expect(await wait { temp.isFenced("Projects/api/node_modules") } && temp.isUntouched("Projects/web/node_modules"))
+        // Yes to another list is no yes to the one that nobody can read, not even until the next look.
+        var waiting: Set<Int> = []
+        let listening = model.$folders.sink { waiting.insert($0[0].review.count) }
+        defer { listening.cancel() }
+        plan.add(["build/"])
+        await plan.look()
+        #expect(await plan.confirm() && waiting == [1])
     }
 
     /// A look through a big folder takes seconds. Until the one after the button was done, the page asked again for what the user had just agreed to.
@@ -1140,11 +1146,10 @@ import Testing
         /// What the page says while the button is at work, and how much the menu bar counts.
         func said() async -> [String] {
             var all: [String] = []
-            let listening = Task {
-                while !Task.isCancelled {
+            let listening = Publishers.Merge(plan.objectWillChange, model.objectWillChange).sink { _ in
+                Task { @MainActor in   // when the change is there
                     let now = "\(plan.status.title), \(model.itemCount)"
                     if all.last != now { all.append(now) }
-                    await Task.yield()
                 }
             }
             defer { listening.cancel() }

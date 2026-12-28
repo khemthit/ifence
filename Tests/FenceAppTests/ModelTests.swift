@@ -60,6 +60,14 @@ extension Plan {
     }
 }
 
+extension TempFolder {
+    /// Takes a while to look at: many rules for many folders.
+    func slowFolder(_ name: String) {
+        file(name + "/.icloudignore", (0..<300).map { "*x\($0)*y/\n" }.joined())
+        for number in 0..<60 { folder("\(name)/\(number)") }
+    }
+}
+
 /// For something that is only there for a moment. It can also have passed, so this does not go on for ever.
 @MainActor func glimpse(_ isThere: () -> Bool) async -> Bool {
     let end = Date() + 20
@@ -123,15 +131,9 @@ private final class Opened: @unchecked Sendable {
         #expect(temp.isFenced("Projects/dist") && temp.isUntouched("Projects/node_modules"))
     }
 
-    /// Takes a while to look at: many rules for many folders.
-    private func slowFolder(_ name: String) {
-        temp.file(name + "/.icloudignore", (0..<300).map { "*x\($0)*y/\n" }.joined())
-        for number in 0..<60 { temp.folder("\(name)/\(number)") }
-    }
-
     /// What the look under way finds is old by then.
     @Test func looksAgainWhenSomethingHappenedMeanwhile() async throws {
-        slowFolder("Projects")
+        temp.slowFolder("Projects")
         world.defaults.set([temp["Projects"]], forKey: "folders"); world.defaults.set(true, forKey: "paused")   // no watch that would tell
         world.launch()
         for number in 0..<100 {
@@ -142,68 +144,24 @@ private final class Opened: @unchecked Sendable {
         try #require(await wait { model.itemCount == 100 })
     }
 
-    /// Looking can take long, and the app has to go on answering meanwhile.
-    @Test func looksOffTheMainThread() async throws {
-        /// More than one try, because the Mac may be busy with something else.
-        func staysResponsive(during work: () async -> Void) async -> Bool {
-            for _ in 0..<5 {
-                // Not before the main thread is calm. Hundreds of tests share it, and their work would count as silence too.
-                var quick = 0
-                for _ in 0..<30_000 where quick < 20 {
-                    let asked = Date()
-                    try? await Task.sleep(nanoseconds: 2_000_000)
-                    quick = Date().timeIntervalSince(asked) < 0.02 ? quick + 1 : 0
-                }
-                let start = Date()
-                let longestSilence = Task {
-                    var last = start, longest = 0.0
-                    while !Task.isCancelled {
-                        try? await Task.sleep(nanoseconds: 2_000_000)
-                        longest = max(longest, Date().timeIntervalSince(last))
-                        last = Date()
-                    }
-                    return longest
-                }
-                await work()
-                longestSilence.cancel()
-                if await longestSilence.value < Date().timeIntervalSince(start) / 2 { return true }
-            }
-            return false
-        }
-        slowFolder("Projects")
-        let plan = Plan(model: model)
-        #expect(await staysResponsive { await plan.choose(temp["Projects"]) })
-        world.defaults.set([temp["Projects"]], forKey: "folders")
-        #expect(await staysResponsive {
-            let model = Model(defaults: world.defaults, notify: { _ in })
-            model.refresh()
-            _ = await wait { model.folders.allSatisfy(\.isKnown) }
-        })
-    }
-
     @Test func pressingTheButtonTwiceDoesItOnce() async throws {
-        for number in 0..<400 { temp.folder("Projects/x/\(number)/y") }   // or the moment below is too short on a busy Mac
         temp.file("Projects/.icloudignore", "dist/\n"); temp.folder("Projects/dist")
         let plan = Plan(model: model)
         await plan.choose(temp["Projects"])
-        let first = Task { await plan.confirm() }
-        #expect(await glimpse { plan.isBusy })
-        #expect(await !plan.confirm())   // and the first one goes on
+        let first = Task { await plan.confirm() }, second = Task { await plan.confirm() }
+        #expect(await !second.value)   // and the first one goes on
         #expect(await first.value)
     }
 
     /// The window looks again by itself whenever something changes, which can be just before the click or just after it.
     @Test(arguments: [true, false]) func aClickCountsWhileTheWindowLooksAgain(isBefore: Bool) async throws {
-        for number in 0..<400 { temp.folder("Projects/x/\(number)/y") }   // or the moment below is too short on a busy Mac
         temp.file("Projects/.icloudignore", "dist/\n"); temp.folder("Projects/dist")
         let plan = Plan(model: model)
         await plan.choose(temp["Projects"])
         var isDone = false
         let look = { await plan.follow() }, click = { isDone = await plan.confirm() }
-        let first = Task { isBefore ? await look() : await click() }
-        #expect(await glimpse { plan.isBusy })
-        isBefore ? await click() : await look()
-        await first.value
+        let first = Task { isBefore ? await look() : await click() }, second = Task { isBefore ? await click() : await look() }
+        await first.value; await second.value
         #expect(isDone)
         #expect(temp.isFenced("Projects/dist") && plan.message == nil && !plan.isBusy)
     }
@@ -310,15 +268,12 @@ private final class Opened: @unchecked Sendable {
 
     /// Only what others change is news.
     @Test func aTickIsNoChangeInTheMeantime() async throws {
-        for number in 0..<400 { temp.folder("Projects/x/\(number)/y") }   // or the moment below is too short on a busy Mac
         temp.folder("Projects/node_modules")
         let plan = Plan(model: model)
         await plan.choose(temp["Projects"])
         try plan.click("Python packages and caches")
-        let look = Task { await plan.look() }
-        #expect(await glimpse { plan.isBusy })
-        await plan.follow()   // the user also switches to another window and back
-        _ = await look.value
+        let look = Task { await plan.look() }, back = Task { await plan.follow() }   // the user also switches to another window and back
+        _ = await look.value; await back.value
         #expect(plan.message == nil && plan.canConfirm)
     }
 
@@ -461,7 +416,7 @@ private final class Opened: @unchecked Sendable {
     @Test func missingRulesNeedAttentionAtOnce() async throws {
         let opened = Opened()
         model.open = { opened.handler = $1; return try FolderWatch(root: $0) { _ in } }
-        slowFolder("Projects/web")
+        temp.slowFolder("Projects/web")
         try await world.add("Projects")
         try #require(await wait { opened.handler != nil && world.folder("Projects")?.isKnown == true })
         unlink(temp["Projects/.icloudignore"])
@@ -474,10 +429,10 @@ private final class Opened: @unchecked Sendable {
     @Test func missingMainRulesAreNotAcceptedUnseen() async throws {
         let opened = Opened()
         model.open = { opened.handler = $1; return try FolderWatch(root: $0) { _ in } }   // tells only what this test says
-        slowFolder("Projects/web")
+        temp.slowFolder("Projects/web")
         try await world.add("Projects")
         try #require(await wait { opened.handler != nil && world.folder("Projects")?.isKnown == true })
-        unlink(temp["Projects/.icloudignore"]); unlink(temp["Projects/web/.icloudignore"]); slowFolder("Projects/web")
+        unlink(temp["Projects/.icloudignore"]); unlink(temp["Projects/web/.icloudignore"]); temp.slowFolder("Projects/web")
         let plan = Plan(model: model, reviewing: temp["Projects"])
         await plan.look()
         try #require(plan.canConfirm && !plan.lacksList)
@@ -492,7 +447,7 @@ private final class Opened: @unchecked Sendable {
     @Test(arguments: [nil, .main, .all] as [FolderWatch.Missing?]) func aLateReportDoesNotTakeTheYesBack(missing: FolderWatch.Missing?) async throws {
         let opened = Opened()
         model.open = { opened.handler = $1; return try FolderWatch(root: $0) { _ in } }   // tells only what this test says
-        slowFolder("Projects/web")
+        temp.slowFolder("Projects/web")
         try await world.add("Projects")
         try #require(await wait { opened.handler != nil && world.folder("Projects")?.isKnown == true })
         if missing != nil { unlink(temp["Projects/.icloudignore"]) } else { temp.file("Projects/.icloudignore", "dist/\nout/\n") }

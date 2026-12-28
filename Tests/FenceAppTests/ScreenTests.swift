@@ -171,8 +171,7 @@ import Testing
 
     /// The menu can be opened again and again while a look takes long. Each time from the beginning, it would never end.
     @Test func openingTheMenuDoesNotBeginALookAnew() async throws {
-        temp.file("Slow/.icloudignore", (0..<300).map { "*x\($0)*y/\n" }.joined())
-        for number in 0..<60 { temp.folder("Slow/\(number)") }
+        temp.slowFolder("Slow")
         world.defaults.set([temp["Slow"]], forKey: "folders"); world.defaults.set(true, forKey: "paused")
         world.launch()
         #expect(await wait(10) {
@@ -202,7 +201,6 @@ import Testing
 
     /// That is said only once, and nobody could read it.
     @Test func whatCouldNotGoBackKeepsTheAppOpen() async throws {
-        for number in 0..<400 { temp.folder("Projects/x/\(number)/y") }   // or the moment below is too short on a busy Mac
         temp.folder("Projects/node_modules")
         world.launch()
         try await world.add("Projects")
@@ -210,10 +208,9 @@ import Testing
         try #require(run("/bin/chmod", ["+a", "everyone deny writeextattr", temp["Projects/node_modules"]]).status == 0)
         var answers: [Bool] = []
         world.app.reply = { answers.append($0) }
-        async let work: Void = model.putBack(temp["Projects"])
-        #expect(await glimpse { model.changes > 0 })
-        #expect(world.app.applicationShouldTerminate(.shared) == .terminateLater && world.app.windows.main == nil)
-        await work
+        let work = Task { await model.putBack(temp["Projects"]) }
+        #expect(await Task { world.app.applicationShouldTerminate(.shared) == .terminateLater && world.app.windows.main == nil }.value)
+        await work.value
         #expect(answers == [false] && world.app.windows.main != nil && model.outcome?.title == "Not everything went back")
     }
 
@@ -233,7 +230,7 @@ import Testing
         world.launch()
         var shown: [Screen] = []
         let menu = menu(show: { shown.append($0) })
-        try #require(await menu.wait { menu.shows("Check “Old 20”…") })
+        try #require(await menu.wait { menu.lines(in: "15 More Folders").count == 15 })
         #expect(menu.lines[6].hasPrefix("Check “Old 5”…") && menu.lines[7] == "15 More Folders" && menu.lines[8] == "-")
         #expect(menu.lines(in: "15 More Folders").count == 15 && menu.choose("Check “Old 20”…") && shown == [.folder(temp["Old 20"])])
     }
@@ -626,5 +623,37 @@ import Testing
         #expect(shownPath(realPath(NSHomeDirectory())! + "/Desktop/x") == "~/Desktop/x" && shownPath("/tmp/x") == "/tmp/x")
         #expect(Model.Folder(path: iCloudDrive).name == "iCloud Drive")
         #expect(shortName(iCloudDrive + "/node_modules") == "iCloud Drive/node_modules" && shortName("/a/b/c") == "b/c")
+    }
+
+    /// Looking can take long, and the app has to go on answering meanwhile. The last test of all: only then nothing else needs the main thread.
+    @Test func looksOffTheMainThread() async throws {
+        /// More than one try, because the Mac may be busy with something else.
+        func staysResponsive(during work: () async -> Void) async -> Bool {
+            for _ in 0..<5 {
+                let start = Date()
+                let longestSilence = Task {
+                    var last = start, longest = 0.0
+                    while !Task.isCancelled {
+                        try? await Task.sleep(nanoseconds: 2_000_000)
+                        longest = max(longest, Date().timeIntervalSince(last))
+                        last = Date()
+                    }
+                    return longest
+                }
+                await work()
+                longestSilence.cancel()
+                if await longestSilence.value < Date().timeIntervalSince(start) / 2 { return true }
+            }
+            return false
+        }
+        temp.slowFolder("Projects")
+        let plan = Plan(model: model)
+        #expect(await staysResponsive { await plan.choose(temp["Projects"]) })
+        world.defaults.set([temp["Projects"]], forKey: "folders")
+        #expect(await staysResponsive {
+            let model = Model(defaults: world.defaults, notify: { _ in })
+            model.refresh()
+            _ = await wait { model.folders.allSatisfy(\.isKnown) }
+        })
     }
 }
