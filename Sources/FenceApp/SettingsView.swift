@@ -6,6 +6,8 @@ struct SettingsView: View {
     @ObservedObject var terminal: TerminalTool
     var openSettings: (URL) -> Void = { NSWorkspace.shared.open($0) }
     var copy: (String) -> Void = { NSPasteboard.general.clearContents(); NSPasteboard.general.setString($0, forType: .string) }
+    /// The screen has no more for the page below the title bar.
+    var room = NSScreen.main.map { $0.visibleFrame.height - 32 }
 
     var body: some View {
         Form {
@@ -39,8 +41,8 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        // As high as what is in it, also when more comes while the window is open: that would lie below its edge.
-        .frame(minWidth: 460, idealWidth: 500, minHeight: 480).fixedSize(horizontal: false, vertical: true)
+        // As high as what is in it, also when more comes while the window is open: that would lie below its edge. On a small screen it scrolls.
+        .frame(minWidth: 460, idealWidth: 500, minHeight: min(480, room ?? 480), maxHeight: room).fixedSize(horizontal: false, vertical: true)
         // The user may come back from System Settings or from the Terminal.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in login.refresh(); terminal.refresh() }
         .onChange(of: login.text) { announce($0) }

@@ -101,11 +101,14 @@ extension Notification.Name { static let folderFromFinder = Self("folderFromFind
         return window
     }
 
-    /// With a second folder the window grows to the right, and that is where its button is.
+    /// With a second folder the window grows to the right, and the settings grow downwards. That is where their buttons are.
     func windowDidResize(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, !window.inLiveResize, !window.styleMask.contains(.fullScreen),
-              let screen = window.screen?.visibleFrame, window.frame.maxX > screen.maxX else { return }
-        window.setFrameOrigin(NSPoint(x: max(screen.minX, screen.maxX - window.frame.width), y: window.frame.minY))
+              let screen = window.screen?.visibleFrame else { return }
+        let frame = window.frame
+        let place = NSPoint(x: frame.maxX > screen.maxX ? max(screen.minX, screen.maxX - frame.width) : frame.minX,
+                            y: max(frame.minY, min(screen.minY, screen.maxY - frame.height)))
+        if place != frame.origin { window.setFrameOrigin(place) }
     }
 
     func windowWillClose(_ notification: Notification) {

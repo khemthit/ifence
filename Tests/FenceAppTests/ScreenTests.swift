@@ -360,7 +360,7 @@ import Testing
         #expect(!world.app.applicationShouldHandleReopen(.shared, hasVisibleWindows: false) && world.app.windows.main != nil)
     }
 
-    /// With a second folder, the window grows to the right, and that is where its button is.
+    /// With a second folder, the window grows to the right, and the settings grow downwards. That is where their buttons are.
     @Test func theWindowStaysOnTheScreenWhenItGrows() throws {
         let windows = Windows(model: model)
         windows.bringToFront = { _ in }
@@ -371,6 +371,10 @@ import Testing
         #expect(window.frame == NSRect(x: screen.maxX - 800, y: screen.minY + 40, width: 800, height: 600))
         window.setFrame(NSRect(x: screen.minX - 100, y: screen.minY + 40, width: 700, height: 600), display: false)
         #expect(window.frame.minX == screen.minX - 100)   // where the user has put it
+        window.setFrame(NSRect(x: screen.minX, y: screen.minY - 90, width: 700, height: 500), display: false)
+        #expect(window.frame == NSRect(x: screen.minX, y: screen.minY, width: 700, height: 500))
+        window.setFrame(NSRect(x: screen.minX, y: screen.minY - 90, width: 700, height: screen.height + 50), display: false)
+        #expect(window.frame.maxY == screen.maxY)   // the title bar stays below the menu bar
         // Beside another app in full screen. A Dock on the right leaves less room than such a window has.
         let full = FullScreen(contentRect: NSRect(x: screen.midX, y: screen.minY, width: screen.width / 2 + 90, height: 600), styleMask: [.titled], backing: .buffered, defer: true)
         let before = full.frame
@@ -490,7 +494,7 @@ import Testing
         announce = { heard.append($0) }
         defer { announce = usual }
         func comeBack() { NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil) }
-        let ui = UI(SettingsView(login: LoginItem(.init(status: { status }, register: {}, unregister: {}, openSettings: {})), terminal: terminal, copy: { copied.append($0) }))
+        let ui = UI(SettingsView(login: LoginItem(.init(status: { status }, register: {}, unregister: {}, openSettings: {})), terminal: terminal, copy: { copied.append($0) }, room: nil))
         try #require(await ui.wait { ui.shows("It needs the command line tool.") } && !ui.isEnabled("Configure shell completions") && !ui.isOn("Command line tool"))
         #expect(ui.press("Command line tool"))
         try #require(await ui.wait { ui.shows("Type ifence in a new Terminal window.") && ui.isEnabled("Configure shell completions") } && ui.isOn("Command line tool"))
@@ -499,6 +503,7 @@ import Testing
         #expect(ui.shows("If a new Terminal window does not know ifence, paste this into it") && ui.shows(terminal.command) && ui.isInView("Copy") && ui.press("Copy") && copied == [terminal.command])
         #expect(await ui.wait { heard == [terminal.hint] })
         ui.picture("settings-terminal")
+        #expect(UI(SettingsView(login: login(), terminal: terminal, room: 500)).window.contentLayoutRect.height == 500)   // on a small screen it scrolls
         status = .requiresApproval   // more than this never stands above it
         comeBack()
         #expect(await ui.wait { ui.shows("macOS waits for your approval") && ui.isInView("Copy") })
