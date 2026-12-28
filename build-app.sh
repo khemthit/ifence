@@ -3,6 +3,7 @@
 # Whatever follows the folder goes to swift build. build-dmg.sh makes the disk image to install from.
 # Signs it ad hoc. With a certificate of your own, a rebuilt app counts as the same app: SIGN_IDENTITY="My Certificate" ./build-app.sh
 set -euo pipefail
+unset CDPATH GREP_OPTIONS   # from the settings of a shell: they would change what cd and grep do here
 folder="${1:-$(dirname "$0")/build}"
 shift || true
 mkdir -p "$folder"
@@ -26,8 +27,8 @@ cp "$programs/FenceApp" "$app/Contents/MacOS/iFence"
 cp "$programs/FinderAction" "$action/Contents/MacOS/"
 cp "$programs/ifence" "$app/Contents/Helpers/"   # Settings puts a link to it into ~/.local/bin
 strip -S "$app/Contents/MacOS/iFence" "$app/Contents/Helpers/ifence" "$action/Contents/MacOS/FinderAction"   # the debugging information holds the path of this folder, and so your account name
-cp -X Icon/Assets.car Icon/AppIcon.icns LICENSE installer/_ifence "$app/Contents/Resources/"   # without attributes from iCloud, which codesign refuses
-cp -X Icon/FinderAction/Assets.car "$action/Contents/Resources/"
+/bin/cp -X Icon/Assets.car Icon/AppIcon.icns LICENSE installer/_ifence "$app/Contents/Resources/"   # without attributes from iCloud, which codesign refuses
+/bin/cp -X Icon/FinderAction/Assets.car "$action/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

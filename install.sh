@@ -1,6 +1,7 @@
 #!/bin/bash
 # Installs the command line tool ifence into ~/.local/bin, with Tab completion for zsh. No sudo needed.
 set -euo pipefail
+unset CDPATH GREP_OPTIONS   # from the settings of a shell: they would change what cd and grep do here
 cd "$(dirname "$0")"
 folder="$HOME/.local/bin"
 tool="$folder/ifence"
@@ -23,19 +24,20 @@ echo
 echo "Installed $tool"
 
 if [ "${SHELL##*/}" = zsh ]; then   # Tab completion
-    functions="${HOMEBREW_PREFIX:-}/share/zsh/site-functions" line=""   # with Homebrew, zsh looks there already
+    functions="${HOMEBREW_PREFIX:-}/share/zsh/site-functions" line='autoload -Uz compinit; (( $+_comps )) || compinit -i'   # with Homebrew, zsh finds it there once this has run
     if [ ! -w "$functions" ]; then
         functions="$HOME/.local/share/zsh/site-functions"
-        [ -e "$functions/_ifence" ] || line='autoload -Uz compinit; (( $+_comps )) || compinit -i; if [[ -r ~/.local/share/zsh/site-functions/_ifence ]]; then autoload -Uz ~/.local/share/zsh/site-functions/_ifence; compdef _ifence ifence; fi'
+        line='autoload -Uz compinit; (( $+_comps )) || compinit -i; if [[ -r ~/.local/share/zsh/site-functions/_ifence ]]; then autoload -Uz ~/.local/share/zsh/site-functions/_ifence; compdef _ifence ifence; fi'
     fi
+    [ ! -e "$functions/_ifence" ] || line=""   # named before
     if [ -e "$functions/_ifence" ] && ! grep -qF local.ifence "$functions/_ifence"; then
         echo "Note: Tab does not complete ifence, because $functions/_ifence belongs to another program."
     else
         mkdir -p "$functions"
-        cp -X installer/_ifence "$functions/_ifence.new"
+        /bin/cp -X installer/_ifence "$functions/_ifence.new"
         mv -f "$functions/_ifence.new" "$functions/_ifence"
         echo "Installed $functions/_ifence, so that Tab completes ifence in a new Terminal window"
-        [ -z "$line" ] || printf '\nFor that, add this line at the end of ~/.zshrc:\n\n    %s\n' "$line"
+        [ -z "$line" ] || printf '\nIf it does not, add this line at the end of %s/.zshrc:\n\n    %s\n' "${ZDOTDIR:-~}" "$line"
     fi
 fi
 
@@ -50,8 +52,8 @@ esac
 
 line='export PATH="$HOME/.local/bin:$PATH"'
 case "${SHELL##*/}" in
-zsh) file="~/.zshrc" ;;
-bash) file="~/.bash_profile" ;;
+zsh) file="${ZDOTDIR:-~}/.zshrc" ;;
+bash) file="~/.bash_profile"; [ -e ~/.bash_profile ] || [ ! -e ~/.profile ] || file="~/.profile" ;;   # it reads only the first of them
 fish) file="~/.config/fish/config.fish" line='fish_add_path "$HOME/.local/bin"' ;;
 *) file="" ;;
 esac

@@ -2,6 +2,8 @@
 # Runs every automated test. Needs only the Command Line Tools, works in temporary folders, shows no window and touches
 # neither iCloud nor your settings.
 set -euo pipefail
+unset CDPATH GREP_OPTIONS   # from the settings of a shell: they would change what cd and grep do here
+umask 022   # zsh leaves out folders that others can write to
 cd "$(dirname "$0")"
 temp="$(mktemp -d)"
 trap 'diskutil eject force "$temp/disk" > /dev/null 2>&1 || true; rm -rf "$temp"' EXIT
@@ -107,16 +109,16 @@ done
 LC_ALL=C has pBBk "$layout" && fail "the window of the disk image has a record that hides the picture"
 [ "$(tiffutil -info "$temp/disk/.background/background.tiff" 2>&1 | awk '/Image Width/ { printf "%s ", $3 }')" = "600 1200 " ] || fail "the disk image has no picture, or none for Retina screens"
 cmp -s Icon/AppIcon.icns "$temp/disk/.VolumeIcon.icns" || fail "the disk image has no icon"
-has '^00 00 00 00 00 00 00 00 04' "$(xattr -px com.apple.FinderInfo "$temp/disk")" || fail "Finder does not look for the icon of the disk image"
+has '^00 00 00 00 00 00 00 00 04' "$(/usr/bin/xattr -px com.apple.FinderInfo "$temp/disk")" || fail "Finder does not look for the icon of the disk image"
 grep -rqaF local.ifence "$temp/disk" || fail "searching the disk image does not work"
 LC_ALL=C grep -rlaF -e "$HOME/" -e "$PWD" "$temp/disk" && fail "the disk image gives away where it was made"
 quietly diskutil eject force "$temp/disk"   # macOS can still be busy looking through the new files
 cp "$temp/iFence.dmg" "$temp/before.dmg"
 SIGN_IDENTITY="no such certificate" make_image > "$temp/log" 2>&1 && fail "build-dmg.sh goes on without the certificate"
 mkdir "$temp/broken"
-ln -s /usr/bin/false "$temp/broken/xattr"
+ln -s /usr/bin/false "$temp/broken/ln"
 PATH="$temp/broken:$PATH" make_image > "$temp/log" 2>&1 && fail "build-dmg.sh goes on after an error"   # at this one, the disk is attached
-rm "$temp/broken/xattr"
+rm "$temp/broken/ln"
 printf '#!/bin/sh\n[ "$2" != attach ] && exec /usr/sbin/diskutil "$@"\n' > "$temp/broken/diskutil"
 chmod +x "$temp/broken/diskutil"
 PATH="$temp/broken:$PATH" make_image > "$temp/log" 2>&1 && fail "build-dmg.sh goes on without the new disk"
@@ -127,7 +129,7 @@ mount | grep -F "$temp/" && fail "build-dmg.sh leaves the disk image mounted"
 echo "== Install script"
 home="$temp/home"
 mkdir "$home"
-install() { HOME="$home" SHELL="$1" PATH="$2" HOMEBREW_PREFIX="${3:-}" ./install.sh 2>&1; }   # never into the Homebrew of this Mac
+install() { HOME="$home" SHELL="$1" PATH="$2" HOMEBREW_PREFIX="${3:-}" ZDOTDIR= ./install.sh 2>&1; }   # never into the Homebrew of this Mac
 tab() { env -i TERM=dumb HOME="$home" PATH="$home/.local/bin:$PATH" zsh -f -s -- "$1" <<'END'   # what a new zsh shows after "ifence " and Tab, with that line in its settings
 zmodload zsh/zpty zsh/zselect
 zpty shell zsh -f
@@ -155,7 +157,7 @@ mkdir -p "$temp/brew/$functions"
 output="$(install /bin/zsh "$home/.local/bin:$PATH" "$temp/brew")" || fail "installing with Homebrew: $output"
 has compdef "$output" && fail "zsh looks into the folder of Homebrew by itself: $output"
 cmp -s "$temp/brew/$functions/_ifence" "$home/.local/$functions/_ifence" || fail "install.sh does not use the folder of Homebrew"
-seen="$(tab "fpath=($temp/brew/$functions \$fpath); autoload -Uz compinit; compinit -u")"   # here only the file itself says what it completes; -u: also with umask 002
+seen="$(tab "fpath=($temp/brew/$functions \$fpath); $(grep compinit <<< "$output")")"   # here only the file itself says what it completes
 has '^check +-- [a-z]' "$seen" || fail "Tab does not offer the commands of ifence with the folder of Homebrew: $seen"
 echo "another program" > "$temp/another"
 ln -sf "$temp/another" "$temp/brew/$functions/_ifence"
