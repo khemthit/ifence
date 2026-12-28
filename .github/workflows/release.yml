@@ -1,0 +1,27 @@
+# A tag such as v1.2.0 puts iFence.dmg on the page of releases, after the complete test.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: xcode-27   # as in ci.yml
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Library/Developer/CommandLineTools
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: ./test.sh
+      - run: FENCE_VERSION="${GITHUB_REF_NAME#v}" ./build-dmg.sh
+      - run: |
+          gh release create "$GITHUB_REF_NAME" build/iFence.dmg --verify-tag --title "iFence ${GITHUB_REF_NAME#v}" \
+            --notes-file .github/release-notes.md --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

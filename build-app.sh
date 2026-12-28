@@ -42,8 +42,6 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
-	<key>CFBundleShortVersionString</key><string>1.0</string>
-	<key>CFBundleVersion</key><string>1</string>
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>LSUIElement</key><true/>
 	<key>NSFileProviderDomainUsageDescription</key>
@@ -81,8 +79,6 @@ cat > "$action/Contents/Info.plist" <<'PLIST'
 	<key>CFBundlePackageType</key><string>XPC!</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
-	<key>CFBundleShortVersionString</key><string>1.0</string>
-	<key>CFBundleVersion</key><string>1</string>
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>NSExtension</key>
 	<dict>
@@ -115,6 +111,10 @@ cat > "$temp/sandbox.plist" <<'PLIST'
 </plist>
 PLIST
 
+# A release has the number of its tag, see .github/workflows/release.yml.
+for list in "$app/Contents/Info.plist" "$action/Contents/Info.plist"; do for key in CFBundleShortVersionString CFBundleVersion; do
+    plutil -replace $key -string "${FENCE_VERSION:-1.0}" "$list"
+done; done
 plutil -lint -s "$app/Contents/Info.plist" "$action/Contents/Info.plist" "$temp/sandbox.plist"
 codesign --force --sign "${SIGN_IDENTITY:--}" --entitlements "$temp/sandbox.plist" "$action"   # these two first, because the app is signed with everything in it
 codesign --force --sign "${SIGN_IDENTITY:--}" "$app/Contents/Helpers/ifence"

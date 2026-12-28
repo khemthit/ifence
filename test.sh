@@ -26,7 +26,7 @@ echo "== Tests"
 swift test
 
 echo "== App bundle"
-(cd "$temp" && quietly "$OLDPWD/build-app.sh" .)   # the folder belongs to whoever calls
+(cd "$temp" && FENCE_VERSION=9.8.7 quietly "$OLDPWD/build-app.sh" .)   # the folder belongs to whoever calls
 cp "$temp/log" "$temp/built"
 app="$temp/iFence.app"
 holds() { [ "$(plutil -extract "${2%%=*}" raw "$1/Contents/Info.plist")" = "${2#*=}" ] || fail "Info.plist of ${1##*/}: $2"; }
@@ -65,9 +65,9 @@ for setting in CFBundleIdentifier=local.ifence.finder CFBundleExecutable=FinderA
     $attributes.NSExtensionServiceFinderPreviewIconName=FinderAction "$attributes.NSExtensionServiceFinderPreviewLabel=Keep Out of iCloud…"; do
     holds "$action" "$setting"
 done
-for version in CFBundleShortVersionString CFBundleVersion; do
-    holds "$action" "$version=$(plutil -extract $version raw "$app/Contents/Info.plist")"
-done
+for bundle in "$app" "$action"; do for key in CFBundleShortVersionString CFBundleVersion; do
+    holds "$bundle" $key=9.8.7   # so a release has the number of its tag
+done; done
 cmp -s Icon/FinderAction/Assets.car "$action/Contents/Resources/Assets.car" || fail "the Quick Action has no picture"
 has '"Name" : "FinderAction"' "$(assetutil --info "$action/Contents/Resources/Assets.car")" || fail "the Quick Action names a picture that is not there"
 symbols="$(nm "$action/Contents/MacOS/FinderAction")"
@@ -87,12 +87,13 @@ done
 
 echo "== Disk image"
 mkdir "$temp/work" "$temp/disk"
-make_image() { TMPDIR="$temp/work" ./build-dmg.sh "$temp"; }
+make_image() { TMPDIR="$temp/work" FENCE_VERSION=9.8.7 ./build-dmg.sh "$temp"; }
 quietly make_image
 has "Made $(cd "$temp" && pwd)/iFence.dmg" "$(cat "$temp/log")" || fail "build-dmg.sh does not say where the disk image is"
 quietly diskutil image attach --nobrowse --mountPoint "$temp/disk" "$temp/iFence.dmg"
 touch "$temp/disk/new" 2> /dev/null && fail "the disk image can be changed, and the app in it does not see that it has to be dragged"
 app="$temp/disk/iFence.app"
+holds "$app" CFBundleShortVersionString=9.8.7   # as release.yml sets it
 quietly codesign --verify --strict --deep --all-architectures "$app"
 for program in "${programs[@]}"; do for processor in arm64 x86_64; do
     made="$(vtool -arch "$processor" -show-build "$app/Contents/$program")"
