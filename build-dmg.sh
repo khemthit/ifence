@@ -12,8 +12,8 @@ cd "$(dirname "$0")"
 # Made on the side, so that a failed build leaves a disk image that is there already as it is.
 temp="$(mktemp -d "${TMPDIR:-/tmp}/ifence.XXXXXX")"
 disk="$temp/disk"
-trap 'diskutil eject force "$disk" > /dev/null 2>&1 || true; rm -rf "$temp"' EXIT
-trap 'exit 130' INT HUP TERM
+trap 'trap "" INT HUP TERM; diskutil eject force "$disk" > /dev/null 2>&1 || true; rm -rf "$temp"' EXIT
+trap 'trap "" INT HUP TERM; exit 130' INT HUP TERM
 # Control-C and closing the window wait for diskutil. Cut short, it can leave a disk behind that nobody sees.
 diskutil() { (trap '' INT HUP TERM; set -m; command diskutil "$@" & wait $!); }
 quietly() { "$@" > "$temp/log" 2>&1 || { cat "$temp/log" >&2; exit 1; }; }

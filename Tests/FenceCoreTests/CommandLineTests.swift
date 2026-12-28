@@ -355,8 +355,8 @@ private final class Running {
     private let temp = TempFolder()
 
     init(_ program: String, _ arguments: [String], in folder: String? = nil) throws {
-        process.executableURL = URL(fileURLWithPath: program)
-        process.arguments = arguments
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")   // ends by itself when the tests are interrupted: Control-C does not reach it
+        process.arguments = ["-e", "alarm 600; exec @ARGV", program] + arguments
         if let folder { process.currentDirectoryURL = URL(fileURLWithPath: folder) }
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle(forWritingAtPath: temp.file("out", ""))

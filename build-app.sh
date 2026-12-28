@@ -19,7 +19,7 @@ programs="$(swift build -c release --product FenceApp "$@" --show-bin-path)"
 
 # Made on the side, so that a failed build leaves an app that is there already as it is.
 temp="$(mktemp -d "${TMPDIR:-/tmp}/ifence.XXXXXX")"
-trap 'rm -rf "$temp"' EXIT
+trap 'trap "" INT HUP TERM; rm -rf "$temp"' EXIT
 app="$temp/iFence.app"
 action="$app/Contents/PlugIns/QuickAction.appex"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources" "$action/Contents/MacOS" "$action/Contents/Resources"

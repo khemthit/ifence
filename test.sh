@@ -6,13 +6,15 @@ unset CDPATH GREP_OPTIONS   # from the settings of a shell: they would change wh
 umask 022   # zsh leaves out folders that others can write to
 cd "$(dirname "$0")"
 temp="$(mktemp -d)"
-trap 'diskutil eject force "$temp/disk" > /dev/null 2>&1 || true; rm -rf "$temp"' EXIT
+trap 'trap "" INT HUP TERM; diskutil eject force "$temp/disk" > /dev/null 2>&1 || true; rm -rf "$temp"' EXIT
+trap 'trap "" INT HUP TERM; exit 130' INT HUP TERM
+diskutil() { (trap '' INT HUP TERM; set -m; command diskutil "$@" & wait $!); }
 fail() { echo "FAILED: $*" >&2; exit 1; }
 has() { grep -qE -- "$1" <<< "$2"; }   # not behind a pipe: grep -q leaves early, and the program before it would count as failed
 quietly() { "$@" > "$temp/log" 2>&1 || { cat "$temp/log" >&2; fail "$*"; }; }
 
 echo "== Promises about the source"
-absent() { ! grep -rnE "$1" "${@:3}" || fail "$2"; }
+absent() { if grep -rnE "$1" "${@:3}" || [ $? != 1 ]; then fail "$2"; fi; }
 absent '(^|[^A-Za-z_.]|Swift\.|Darwin\.|Foundation\.)(print|debugPrint|dump|printf|puts|fputs|NSLog|_?exit|abort|fatalError|preconditionFailure|readLine)\(|FileHandle\.standard' \
     "FenceCore must not print, end the program or ask" Sources/FenceCore
 absent '\.gitignore["\\]' "nothing may read .gitignore" Sources
@@ -102,7 +104,7 @@ for program in "${programs[@]}"; do for processor in arm64 x86_64; do
 done; done
 [ "$(readlink "$temp/disk/Applications")" = /Applications ] || fail "the disk image has no link to Applications"
 # Finder finds the picture and the places of the icons by these names. With a record pBBk, it leaves out the picture since macOS 26.2.
-[ "$(diskutil info -plist "$temp/disk" | plutil -extract VolumeName raw -)" = iFence ] || fail "the disk has another name"
+[ "$(diskutil info -plist "$temp/disk" 2> /dev/null | plutil -extract VolumeName raw -)" = iFence ] || fail "the disk has another name"
 layout="$(LC_ALL=C tr -d '\0' < "$temp/disk/.DS_Store")"
 for name in /Volumes/iFence /.background/background.tiff iFence.app Applications; do
     LC_ALL=C has "$name" "$layout" || fail "the window of the disk image does not know $name"
