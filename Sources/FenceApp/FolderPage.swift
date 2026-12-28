@@ -404,6 +404,7 @@ struct FolderPage: View {
                 if isTyping {
                     HStack(spacing: 8) {
                         TextField("Name, such as build or *.log", text: $typed).textFieldStyle(.roundedBorder).focused($isInField).onSubmit(add)
+                            .autocorrectionDisabled()   // macOS would make "diet" of "dist"
                             .onExitCommand(perform: stopTyping).onAppear { DispatchQueue.main.async { isInField = true } }
                         Button("Add", action: add).disabled(plan.rules(in: typed).isEmpty)
                     }

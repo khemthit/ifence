@@ -918,6 +918,17 @@ private final class Opened: @unchecked Sendable {
         try #require(await wait { model.itemCount == 1 && model.recent.map(\.name) == ["node_modules"] })
     }
 
+    /// macOS allows an app 256 open files, and a watched folder takes about a dozen.
+    @Test func thereIsRoomForManyFolders() {
+        var files = rlimit()
+        getrlimit(RLIMIT_NOFILE, &files)
+        files.rlim_cur = min(files.rlim_cur, 5_000)   // some terminals allow more by themselves, and the other tests need fewer
+        setrlimit(RLIMIT_NOFILE, &files)
+        world.launch()
+        getrlimit(RLIMIT_NOFILE, &files)
+        #expect(files.rlim_cur == min(files.rlim_max, 10_240))
+    }
+
     @Test func pausedMeansNothingIsFenced() async throws {
         try await world.add("Projects")
         model.setPaused(true)

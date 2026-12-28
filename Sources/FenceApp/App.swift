@@ -55,6 +55,11 @@ struct FenceApp: App {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Every watched folder keeps about a dozen files open, and macOS allows an app 256. Without more, nearly all of them stop when there are too many.
+        var files = rlimit()
+        getrlimit(RLIMIT_NOFILE, &files)
+        files.rlim_cur = min(files.rlim_max, rlim_t(OPEN_MAX))
+        setrlimit(RLIMIT_NOFILE, &files)
         notifier.open = { [unowned self] path in windows.show(.folder(path)) }
         // Not before there is a folder to report about.
         model.$folders.map(\.isEmpty).removeDuplicates().filter { !$0 }.sink { [notifier] _ in notifier.ask() }.store(in: &observers)

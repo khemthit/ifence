@@ -515,11 +515,15 @@ extension ScreenTests {
 
     /// For whoever knows the name, also of something that is not there yet.
     @Test func byName() async throws {
+        // As on a new Mac: macOS corrects the spelling. Only for this process.
+        let settings = UserDefaults.standard, domain = UserDefaults.argumentDomain
+        settings.setVolatileDomain(settings.volatileDomain(forName: domain).merging(["NSAutomaticSpellingCorrectionEnabled": true]) { $1 }, forName: domain)
         try await addProjects()
         let (desk, ui) = window(), plan = desk.page(of: temp["Projects"])
         try await see(ui, ready: "Type a Name…")
         #expect(ui.press("Type a Name…"))
         try #require(await ui.wait { ui.isInField } && !ui.isEnabled("Add"))
+        #expect((ui.window.firstResponder as? NSTextView)?.isAutomaticSpellingCorrectionEnabled == false)   // "dist" is no mistake
         ui.enter("dist/")
         ui.pressEscape()   // from the field only
         try #require(await ui.wait { ui.isEnabled("Type a Name…") } && !ui.hasSheet && !plan.hasChanges)
