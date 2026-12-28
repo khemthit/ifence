@@ -88,16 +88,19 @@ private func ignores(_ rules: String, _ path: String) -> Bool {
 
 /// Compares our decisions with the installed git on random rules and random folders.
 @Suite struct RulesAgainstGit {
+    /// The whole environment of git: nothing from the settings of whoever runs the tests, nor from a hook that does.
+    static let quiet = ["GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "LC_ALL": "en_US.UTF-8"]
+
     /// Every class with every ASCII character that a name can have.
     @Test func agreesOnCharacterClasses() throws {
         let classes = ["alnum", "alpha", "blank", "cntrl", "digit", "graph", "lower", "print", "punct", "space", "upper", "xdigit", "word"]
         let names = (1...127).filter { $0 != 47 }.map { String(UnicodeScalar(UInt8($0))) + "y" }
         let repository = TempFolder(), git = "/usr/bin/git"
-        #expect(try run(git, ["init", "-q", "."], in: repository.path).status == 0)
+        #expect(try run(git, ["init", "-q", "."], in: repository.path, environment: Self.quiet).status == 0)
         for name in classes { repository.file(name + "/.gitignore", "[[:\(name):]]y\n") }
         let paths = classes.flatMap { folder in names.map { folder + "/" + $0 } }
         let answer = try run(git, ["-c", "core.ignorecase=true", "check-ignore", "--no-index", "--stdin", "-z"], in: repository.path,
-                             input: Data(paths.map { $0 + "\0" }.joined().utf8))
+                             input: Data(paths.map { $0 + "\0" }.joined().utf8), environment: Self.quiet)
         let theirs = Set(answer.output.split(separator: 0).map { String(decoding: $0, as: UTF8.self) })
         let ours = Set(classes.flatMap { folder in names.filter { ignores("[[:\(folder):]]y", $0) }.map { folder + "/" + $0 } })
         #expect(ours == theirs, "only ours: \(ours.subtracting(theirs)), only git: \(theirs.subtracting(ours))")
@@ -172,7 +175,7 @@ private func ignores(_ rules: String, _ path: String) -> Bool {
 
         // Every case is a folder of one repository: rule files work the same there, and one git answers for all.
         let repository = TempFolder(), copy = TempFolder()
-        let git = "/usr/bin/git", quiet = ["GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "LC_ALL": "en_US.UTF-8"]
+        let git = "/usr/bin/git", quiet = Self.quiet
         #expect(try run(git, ["init", "-q", "."], in: repository.path, environment: quiet).status == 0)
         var question = Data()
         for (number, item) in cases.enumerated() {

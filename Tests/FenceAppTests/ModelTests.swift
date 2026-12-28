@@ -62,7 +62,8 @@ extension Plan {
 
 /// For something that is only there for a moment. It can also have passed, so this does not go on for ever.
 @MainActor func glimpse(_ isThere: () -> Bool) async -> Bool {
-    for _ in 0..<3_000_000 {
+    let end = Date() + 20
+    while Date() < end {
         if isThere() { return true }
         await Task.yield()
     }
@@ -146,6 +147,13 @@ private final class Opened: @unchecked Sendable {
         /// More than one try, because the Mac may be busy with something else.
         func staysResponsive(during work: () async -> Void) async -> Bool {
             for _ in 0..<5 {
+                // Not before the main thread is calm. Hundreds of tests share it, and their work would count as silence too.
+                var quick = 0
+                for _ in 0..<30_000 where quick < 20 {
+                    let asked = Date()
+                    try? await Task.sleep(nanoseconds: 2_000_000)
+                    quick = Date().timeIntervalSince(asked) < 0.02 ? quick + 1 : 0
+                }
                 let start = Date()
                 let longestSilence = Task {
                     var last = start, longest = 0.0
@@ -174,6 +182,7 @@ private final class Opened: @unchecked Sendable {
     }
 
     @Test func pressingTheButtonTwiceDoesItOnce() async throws {
+        for number in 0..<400 { temp.folder("Projects/x/\(number)/y") }   // or the moment below is too short on a busy Mac
         temp.file("Projects/.icloudignore", "dist/\n"); temp.folder("Projects/dist")
         let plan = Plan(model: model)
         await plan.choose(temp["Projects"])
@@ -185,6 +194,7 @@ private final class Opened: @unchecked Sendable {
 
     /// The window looks again by itself whenever something changes, which can be just before the click or just after it.
     @Test(arguments: [true, false]) func aClickCountsWhileTheWindowLooksAgain(isBefore: Bool) async throws {
+        for number in 0..<400 { temp.folder("Projects/x/\(number)/y") }   // or the moment below is too short on a busy Mac
         temp.file("Projects/.icloudignore", "dist/\n"); temp.folder("Projects/dist")
         let plan = Plan(model: model)
         await plan.choose(temp["Projects"])
@@ -300,6 +310,7 @@ private final class Opened: @unchecked Sendable {
 
     /// Only what others change is news.
     @Test func aTickIsNoChangeInTheMeantime() async throws {
+        for number in 0..<400 { temp.folder("Projects/x/\(number)/y") }   // or the moment below is too short on a busy Mac
         temp.folder("Projects/node_modules")
         let plan = Plan(model: model)
         await plan.choose(temp["Projects"])

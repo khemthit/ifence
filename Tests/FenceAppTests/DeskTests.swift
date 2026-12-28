@@ -1245,6 +1245,7 @@ import Testing
 
     /// Removing a folder touches no file. What is out of iCloud goes back only if the user wants that.
     @Test(arguments: [false, true]) func removingAFolder(putsBack: Bool) async throws {
+        for number in 0..<400 { temp.folder("Projects/x/\(number)/y") }   // or the moment below is too short on a busy Mac
         temp.folder("Projects/node_modules"); temp.folder("Projects/web/.venv")
         try await world.add("Projects", rules: "node_modules/\n.venv/\n")
         try #require(await wait { model.itemCount == 2 })

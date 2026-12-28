@@ -453,6 +453,7 @@ import Testing
 
     /// The next click may come before the page has looked.
     @Test func cancelCountsAtOnce() async throws {
+        for number in 0..<400 { temp.folder("Projects/x/\(number)/y") }   // or the moment below is too short on a busy Mac
         temp.folder("Projects/a/node_modules")
         try await world.add("Projects", rules: "node_modules/\n!/a/node_modules/**\n!/a/node_modules/\n")
         let plan = await page(), one = try item("a/node_modules", in: plan)

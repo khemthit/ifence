@@ -202,6 +202,7 @@ import Testing
 
     /// That is said only once, and nobody could read it.
     @Test func whatCouldNotGoBackKeepsTheAppOpen() async throws {
+        for number in 0..<400 { temp.folder("Projects/x/\(number)/y") }   // or the moment below is too short on a busy Mac
         temp.folder("Projects/node_modules")
         world.launch()
         try await world.add("Projects")

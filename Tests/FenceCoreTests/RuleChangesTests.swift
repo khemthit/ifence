@@ -386,7 +386,8 @@ import Testing
         DispatchQueue.global(qos: .userInteractive).async {
             while Date() < end, !lock.withLock({ isOver }) {
                 reads += 1
-                if let text = FileManager.default.contents(atPath: path), texts.contains(text) { continue }
+                // Now and then macOS itself says that a file is not there while another one takes its place. A second look settles it.
+                if let text = FileManager.default.contents(atPath: path) ?? FileManager.default.contents(atPath: path), texts.contains(text) { continue }
                 odd += 1
             }
             done.signal()

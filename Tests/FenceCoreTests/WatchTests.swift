@@ -333,19 +333,21 @@ private func wait(_ seconds: Double = 60, until isDone: () -> Bool) -> Bool {
         let watch = try watch()
         defer { watch.stop() }
         try #require(wait { !seen.reports.isEmpty })
-        for folder in folders {
-            unlink(temp[folder + "/web/.icloudignore"])
-            if isFurtherUp { rename(temp[folder], temp["new" + folder]) } else { rename(temp[folder + "/web"], temp[folder + "/new"]) }
-            switch left {
-            case "link": temp.link(folder + "/web", to: "new")
-            case "file": temp.file(folder + "/web")
-            case "folder": temp.folder(folder + "/web")
-            case "link further up": temp.link(folder, to: "new" + folder)
-            default: break
+        watch.queue.sync {   // so the watch sees all of it at once, however slow the Mac is
+            for folder in folders {
+                unlink(temp[folder + "/web/.icloudignore"])
+                if isFurtherUp { rename(temp[folder], temp["new" + folder]) } else { rename(temp[folder + "/web"], temp[folder + "/new"]) }
+                switch left {
+                case "link": temp.link(folder + "/web", to: "new")
+                case "file": temp.file(folder + "/web")
+                case "folder": temp.folder(folder + "/web")
+                case "link further up": temp.link(folder, to: "new" + folder)
+                default: break
+                }
             }
         }
         try #require(wait { RuleFile.load(from: temp.path)?.state == .notApproved })
-        usleep(600_000)   // it is withdrawn for each of the folders, and the next look comes a second later
+        watch.queue.sync { }   // until this look is over, which withdraws it for each of the folders. The next one comes a second later
         try approve()
         try #require(wait { folders.allSatisfy { temp.isFenced(isFurtherUp ? "new\($0)/web/build" : $0 + "/new/build") } })
     }

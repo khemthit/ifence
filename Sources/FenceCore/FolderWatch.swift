@@ -30,7 +30,8 @@ public final class FolderWatch: @unchecked Sendable {
     private let inode: ino_t
     private let handler: @Sendable (Event) -> Void
     /// Not a background priority: new folders appear while an install keeps every core busy, and iCloud does not wait.
-    private let queue = DispatchQueue(label: "ifence.watch", qos: .userInitiated)
+    /// Tests stop the watch with it for a moment.
+    let queue = DispatchQueue(label: "ifence.watch", qos: .userInitiated)
     private var events: EventStream?
     private var isStopped: Bool { events?.isRunning != true }
 
