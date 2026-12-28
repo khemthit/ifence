@@ -29,6 +29,7 @@ import Testing
         tool.setCompletion(true)
         #expect(tool.completion == .on && tool.failure == nil && tool.lines.count == 2)
         let script = try String(contentsOfFile: URL(fileURLWithPath: #filePath).appendingPathComponent("../../../install.sh").standardizedFileURL.path, encoding: .utf8)
+            .replacingOccurrences(of: "FILE", with: "~/.local/share/zsh/site-functions/_ifence")
         #expect(tool.lines.allSatisfy { script.contains("'\($0)'") })   // both name the same lines
         #expect(tool.hint?.hasPrefix("If a new Terminal window does not know ifence, paste this") == true && !FileManager.default.fileExists(atPath: temp["home/.zshrc"]))
         // What the window names is enough, and once it is there, it is not named again.

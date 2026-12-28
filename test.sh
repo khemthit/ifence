@@ -128,9 +128,9 @@ cmp -s "$temp/iFence.dmg" "$temp/before.dmg" || fail "a failure of build-dmg.sh 
 mount | grep -F "$temp/" && fail "build-dmg.sh leaves the disk image mounted"
 
 echo "== Install script"
-home="$temp/home"
+home="$temp/home folder"
 mkdir "$home"
-install() { HOME="$home" SHELL="$1" PATH="$2" HOMEBREW_PREFIX="${3:-}" ZDOTDIR= ./install.sh 2>&1; }   # never into the Homebrew of this Mac
+install() { env -u ZDOTDIR HOME="$home" SHELL="$1" PATH="$2" HOMEBREW_PREFIX="${3:-}" ./install.sh 2>&1; }   # never into the Homebrew of this Mac
 tab() { env -i TERM=dumb HOME="$home" PATH="$home/.local/bin:$PATH" zsh -f -s -- "$1" <<'END'   # what a new zsh shows after "ifence " and Tab, with that line in its settings
 zmodload zsh/zpty zsh/zselect
 zpty shell zsh -f
@@ -147,6 +147,11 @@ for command in init check apply watch undo; do has "^$command +-- [a-z]" "$seen"
 for shell in 'zsh=~/.zshrc' 'bash=~/.bash_profile' 'fish=~/.config/fish/config.fish'; do
     has "at the end of ${shell#*=}:" "$(install "/bin/${shell%%=*}" "$PATH")" || fail "install.sh names the wrong file for $shell"
 done
+echo 'ZDOTDIR=~/settings' > "$home/.zshenv"
+touch "$home/.bash_login"
+has 'at the end of ~/settings/\.zshrc:' "$(install /bin/zsh "$PATH")" || fail "install.sh does not know where zsh reads its settings"
+has 'at the end of ~/\.bash_login:' "$(install /bin/bash "$PATH")" || fail "install.sh names a file that keeps bash from reading the one that is there"
+rm "$home/.zshenv" "$home/.bash_login"
 has '^usage: ifence' "$("$home/.local/bin/ifence" --help)" || fail "the installed program does not run"
 [ "$(find "$home" -maxdepth 1 -name '.*rc' -o -maxdepth 1 -name '.*profile')" = "" ] || fail "install.sh changed the settings of a shell"
 has 'zshrc|export|compdef' "$(install /bin/tcsh "$PATH")" && fail "install.sh sends every shell to the settings of zsh"
@@ -156,10 +161,12 @@ has compdef "$output" && fail "install.sh explains Tab again: $output"
 functions=share/zsh/site-functions
 mkdir -p "$temp/brew/$functions"
 output="$(install /bin/zsh "$home/.local/bin:$PATH" "$temp/brew")" || fail "installing with Homebrew: $output"
-has compdef "$output" && fail "zsh looks into the folder of Homebrew by itself: $output"
 cmp -s "$temp/brew/$functions/_ifence" "$home/.local/$functions/_ifence" || fail "install.sh does not use the folder of Homebrew"
-seen="$(tab "fpath=($temp/brew/$functions \$fpath); $(grep compinit <<< "$output")")"   # here only the file itself says what it completes
-has '^check +-- [a-z]' "$seen" || fail "Tab does not offer the commands of ifence with the folder of Homebrew: $seen"
+rm "$home/.local/$functions/_ifence"   # or a line that names this one would seem right
+for line in "$(grep compdef <<< "$output")" "fpath=($temp/brew/$functions \$fpath); autoload -Uz compinit; compinit -i"; do   # the second one: only the file itself says what it completes
+    seen="$(tab "$line")"
+    has '^check +-- [a-z]' "$seen" || fail "Tab does not offer the commands of ifence with the folder of Homebrew and this line: $line $seen"
+done
 echo "another program" > "$temp/another"
 ln -sf "$temp/another" "$temp/brew/$functions/_ifence"
 install /bin/zsh "$PATH" "$temp/brew" > "$temp/log" || fail "another program with the same name keeps install.sh from its work"

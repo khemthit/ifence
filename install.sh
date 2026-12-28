@@ -24,11 +24,10 @@ echo
 echo "Installed $tool"
 
 if [ "${SHELL##*/}" = zsh ]; then   # Tab completion
-    functions="${HOMEBREW_PREFIX:-}/share/zsh/site-functions" line='autoload -Uz compinit; (( $+_comps )) || compinit -i'   # with Homebrew, zsh finds it there once this has run
-    if [ ! -w "$functions" ]; then
-        functions="$HOME/.local/share/zsh/site-functions"
-        line='autoload -Uz compinit; (( $+_comps )) || compinit -i; if [[ -r ~/.local/share/zsh/site-functions/_ifence ]]; then autoload -Uz ~/.local/share/zsh/site-functions/_ifence; compdef _ifence ifence; fi'
-    fi
+    zshrc="$("$SHELL" -c 'print; print -rD -- ${ZDOTDIR:-~}/.zshrc' | tail -1)"   # only zsh knows where it reads its settings
+    line='autoload -Uz compinit; (( $+_comps )) || compinit -i; if [[ -r FILE ]]; then autoload -Uz FILE; compdef _ifence ifence; fi'   # as in the app's Settings
+    functions="${HOMEBREW_PREFIX:-}/share/zsh/site-functions"; file="$functions/_ifence"
+    [ -w "$functions" ] || functions="$HOME/.local/share/zsh/site-functions" file='~/.local/share/zsh/site-functions/_ifence'
     [ ! -e "$functions/_ifence" ] || line=""   # named before
     if [ -e "$functions/_ifence" ] && ! grep -qF local.ifence "$functions/_ifence"; then
         echo "Note: Tab does not complete ifence, because $functions/_ifence belongs to another program."
@@ -37,7 +36,7 @@ if [ "${SHELL##*/}" = zsh ]; then   # Tab completion
         /bin/cp -X installer/_ifence "$functions/_ifence.new"
         mv -f "$functions/_ifence.new" "$functions/_ifence"
         echo "Installed $functions/_ifence, so that Tab completes ifence in a new Terminal window"
-        [ -z "$line" ] || printf '\nIf it does not, add this line at the end of %s/.zshrc:\n\n    %s\n' "${ZDOTDIR:-~}" "$line"
+        [ -z "$line" ] || printf '\nIf it does not, add this line at the end of %s:\n\n    %s\n' "$zshrc" "${line//FILE/$file}"
     fi
 fi
 
@@ -52,8 +51,8 @@ esac
 
 line='export PATH="$HOME/.local/bin:$PATH"'
 case "${SHELL##*/}" in
-zsh) file="${ZDOTDIR:-~}/.zshrc" ;;
-bash) file="~/.bash_profile"; [ -e ~/.bash_profile ] || [ ! -e ~/.profile ] || file="~/.profile" ;;   # it reads only the first of them
+zsh) file="$zshrc" ;;
+bash) file="~/.bash_profile"; for name in .profile .bash_login .bash_profile; do [ ! -e "$HOME/$name" ] || file="~/$name"; done ;;   # it reads only one of them
 fish) file="~/.config/fish/config.fish" line='fish_add_path "$HOME/.local/bin"' ;;
 *) file="" ;;
 esac
