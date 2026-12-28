@@ -50,7 +50,7 @@ import Testing
     @available(macOS 14.4, *)
     @Test func theMenuShowsWhatIsGoingOn() async throws {
         var shown: [Screen] = []
-        let menu = menu { shown.append($0) }
+        let menu = menu(show: { shown.append($0) })
         let start = ["Set Up iFence… | Choose the folder with your projects", "-"], end = ["-", "Open at Login", "Settings…", "Quit iFence"], stops = ["-", "Open at Login", "Settings…", "Quit iFence | New items then go to iCloud"]
         #expect(menu.lines == start + end.dropFirst())
         #expect(menu.choose("Set Up iFence…") && shown == [.main])
@@ -125,7 +125,7 @@ import Testing
         defer { chmod(temp["Locked"], 0o700) }
         model.rescan()
         var shown: [Screen] = []
-        let menu = menu { shown.append($0) }, sign = "\u{26A0}\u{FE0E} "
+        let menu = menu(show: { shown.append($0) }), sign = "\u{26A0}\u{FE0E} "
         let lines = ["-", "Check “Projects”… | \(sign)Its list was changed", "Check “Old”… | \(sign)Moved or deleted", "Check “Locked”… | \(sign)Cannot be read", "Check “Bare”… | \(sign)Its list is gone", "-"]
         try #require(await menu.wait { Array(menu.lines.dropFirst().prefix(6)) == lines }, "\(menu.lines)")
         #expect(menu.lines[0].hasPrefix("Open iFence") && menu.explains(shownPath(temp["Locked"])))
@@ -231,7 +231,7 @@ import Testing
         world.defaults.set((1...20).map { temp["Old \($0)"] }, forKey: "folders")
         world.launch()
         var shown: [Screen] = []
-        let menu = menu { shown.append($0) }
+        let menu = menu(show: { shown.append($0) })
         try #require(await menu.wait { menu.shows("Check “Old 20”…") })
         #expect(menu.lines[6].hasPrefix("Check “Old 5”…") && menu.lines[7] == "15 More Folders" && menu.lines[8] == "-")
         #expect(menu.lines(in: "15 More Folders").count == 15 && menu.choose("Check “Old 20”…") && shown == [.folder(temp["Old 20"])])

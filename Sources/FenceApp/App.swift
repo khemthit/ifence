@@ -26,7 +26,7 @@ struct FenceApp: App {
             // The main menu of such an app is never seen, but its shortcuts work. These are missing in it.
             CommandGroup(after: .newItem) { Button("Close") { NSApp.keyWindow?.performClose(nil) }.keyboardShortcut("w") }
             CommandGroup(replacing: .appSettings) { Button("Settings…") { delegate.windows.show(.settings) }.keyboardShortcut(",") }
-            CommandGroup(replacing: .appTermination) { Button("Quit iFence") { delegate.windows.quit() }.keyboardShortcut("q") }
+            CommandGroup(replacing: .appTermination) { Button("Quit iFence") { delegate.windows.quit(from: NSApp.keyWindow) }.keyboardShortcut("q") }
         }
     }
 }

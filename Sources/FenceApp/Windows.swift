@@ -58,7 +58,7 @@ extension Notification.Name { static let folderFromFinder = Self("folderFromFind
     var isAgreed: (NSAlert) -> Bool = { $0.runModal() == .alertFirstButtonReturn }
 
     /// Command-Q in a window. Most people only want to get rid of that, and would not notice that new items go to iCloud from then on.
-    func quit(from window: NSWindow? = NSApp.keyWindow) {
+    func quit(from window: NSWindow?) {
         if !model.folders.isEmpty, !model.isPaused {
             let alert = NSAlert()
             alert.messageText = "Quit iFence?"
