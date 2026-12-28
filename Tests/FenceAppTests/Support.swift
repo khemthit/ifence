@@ -1,0 +1,1 @@
+../FenceCoreTests/Support.swift

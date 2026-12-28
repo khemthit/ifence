@@ -1,0 +1,28 @@
+# The complete test, on a Mac of GitHub.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push ends the run of the one before.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: xcode-27   # macOS 27 on Apple silicon. macos-latest is macOS 26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Library/Developer/CommandLineTools   # the README promises that this is enough
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: sw_vers && swift --version && xcrun --show-sdk-version
+      - run: ./test.sh

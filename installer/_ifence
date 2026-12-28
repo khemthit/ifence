@@ -1,0 +1,6 @@
+#compdef ifence
+# Tab completion for zsh, from iFence (local.ifence). The tool itself says which commands there are.
+local -a commands
+commands=(${(f)"$(_call_program commands $words[1] help 2> /dev/null | sed -n 's/^  \([a-z]*\)  */\1:/p')"})
+_arguments '(- *)'{-h,--help}'[show how to use ifence]' '--yes[go on without asking]' \
+    '1:command:{_describe -V command commands}' '2:folder:_path_files -/'
