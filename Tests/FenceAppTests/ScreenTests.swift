@@ -268,13 +268,24 @@ import Testing
     }
 
     /// How opaque a drawing is at each of 144 x 144 points. The menu bar takes nothing else from an icon.
-    private func opacity(_ draw: (NSRect) -> Void) -> [CGFloat] {
+    private func opacity(_ draw: (NSRect) -> Void) -> [CGFloat] { points(draw).map(\.alphaComponent) }
+
+    private func points(_ draw: (NSRect) -> Void) -> [NSColor] {
         let side = 144, bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
         draw(NSRect(x: 0, y: 0, width: side, height: side))
         NSGraphicsContext.restoreGraphicsState()
-        return (0..<side * side).map { bitmap.colorAt(x: $0 % side, y: $0 / side)!.alphaComponent }
+        return (0..<side * side).map { bitmap.colorAt(x: $0 % side, y: $0 / side)! }
+    }
+
+    private var icons: URL { URL(fileURLWithPath: #filePath).appendingPathComponent("../../../Icon").standardizedFileURL }
+
+    /// The picture beside the entry in Finder, taken out of the compiled file as macOS does it, which wants a bundle with an identifier.
+    private func pictureInFinder() throws -> NSImage {
+        temp.file("Action.bundle/Info.plist", "<plist><dict><key>CFBundleIdentifier</key><string>\(UUID())</string></dict></plist>")
+        try FileManager.default.copyItem(atPath: icons.appendingPathComponent("FinderAction/Assets.car").path, toPath: temp["Action.bundle/Assets.car"])
+        return try #require(Bundle(path: temp["Action.bundle"])?.image(forResource: "FinderAction"))
     }
 
     @Test func theIconHasThreeShapes() async throws {
@@ -307,19 +318,29 @@ import Testing
 
     /// Those in the menu bar and in Finder are drawn anew for their few pixels, so they are only nearly the same.
     @Test func theIconIsTheAppIcon() throws {
-        let folder = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../Icon").standardizedFileURL
-        let layers = try ["cloud", "upper-row", "lower-row"].map { try #require(NSImage(contentsOf: folder.appendingPathComponent("AppIcon.icon/Assets/\($0).svg"))) }
+        let layers = try ["cloud", "upper-row", "lower-row"].map { try #require(NSImage(contentsOf: icons.appendingPathComponent("AppIcon.icon/Assets/\($0).svg"))) }
         let appIcon = opacity { all in   // of the 1024 units, the cloud and the wall take 710 in each direction
             let unit = all.width / 710
             for layer in layers { layer.draw(in: NSRect(x: -157 * unit, y: -163.8 * unit, width: 1024 * unit, height: 1024 * unit)) }
         }
-        let inFinder = try #require(NSImage(contentsOf: folder.appendingPathComponent("FinderActionTemplate.svg")))
+        let inFinder = try pictureInFinder()
         #expect(inFinder.size == NSSize(width: 16, height: 16))   // Finder stretches every other size to this one
         for (icon, shapes, least) in [(MenuBarIcon.image(.normal), NSRect(x: 0, y: 1, width: 17, height: 17), 0.93), (inFinder, NSRect(x: 2, y: 2, width: 12, height: 12), 0.9)] {
             let drawn = opacity { icon.draw(in: $0, from: shapes, operation: .sourceOver, fraction: 1) }
             let both = zip(appIcon, drawn).filter { min($0, $1) > 0.5 }.count, either = zip(appIcon, drawn).filter { max($0, $1) > 0.5 }.count
             #expect(Double(both) / Double(either) > least)
         }
+    }
+
+    /// macOS colors only its own pictures in this menu to fit the text. Ours stays as it is, so there is a white one for the dark look.
+    @Test(arguments: [(NSAppearance.Name.darkAqua, "dark", 1.0), (.aqua, "light", 0.0)])
+    func thePictureInFinderFitsTheMenu(look: NSAppearance.Name, drawing: String, brightness: CGFloat) throws {
+        let picture = try pictureInFinder(), original = try #require(NSImage(contentsOf: icons.appendingPathComponent("FinderAction/Assets.xcassets/FinderAction.imageset/\(drawing).svg")))
+        var drawn: [NSColor] = []
+        NSAppearance(named: look)!.performAsCurrentDrawingAppearance { drawn = points { picture.draw(in: $0) } }
+        let visible = drawn.filter { $0.alphaComponent > 0.5 }
+        #expect(!visible.isEmpty && visible.allSatisfy { abs($0.brightnessComponent - brightness) < 0.02 })
+        #expect(zip(drawn, points { original.draw(in: $0) }).allSatisfy { abs($0.alphaComponent - $1.alphaComponent) < 0.02 }, "compiled from another drawing")
     }
 
     // MARK: opening the app

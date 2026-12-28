@@ -4,7 +4,7 @@ import AppKit
 @objc(FinderAction) final class FinderAction: NSObject, NSExtensionRequestHandling {
     /// macOS starts the app if it does not run yet, and tells the user if that fails.
     var open = NSWorkspace.shared.open(_:withApplicationAt:configuration:completionHandler:)
-    /// Where this program lies: iFence.app/Contents/PlugIns/FinderAction.appex
+    /// Where this program lies: iFence.app/Contents/PlugIns/QuickAction.appex
     var place = Bundle.main.bundleURL
 
     func beginRequest(with context: NSExtensionContext) {

@@ -211,7 +211,7 @@ This runs everything that can be tested without iCloud. It takes a few minutes t
 | `Sources/FenceApp` | The app |
 | `Sources/FinderAction` | The Quick Action in Finder. It only hands the folders to the app |
 | `Tests` | Tests of the core and the tool, and of every page of the app |
-| `Icon` | The app icon. `AppIcon.icon` is the original, the other files are made from it, except `FinderActionTemplate.svg`, the small picture of the Quick Action. `AppIcon.png` is only the picture at the top of this page |
+| `Icon` | The app icon. `AppIcon.icon` is the original, the files beside it are made from it. `AppIcon.png` is only the picture at the top of this page. The folder `FinderAction` holds the small picture of the Quick Action |
 | `installer` | The window of the disk image: its picture, and in `window-layout`, a `.DS_Store` of Finder, its size and the places of the icons. And `_ifence`, which tells zsh what the Tab key completes |
 
 `./build-app.sh` builds only the app, for this Mac, into `build/iFence.app`.
@@ -227,7 +227,13 @@ DEVELOPER_DIR=/Applications/Xcode.app xcrun actool "$PWD/Icon/AppIcon.icon" --co
 sips -s format png Icon/AppIcon.icns --out Icon/AppIcon.png
 ```
 
-The icon in the menu bar is a drawing of its own, `MenuBarIcon` in `Sources/FenceApp/PanelView.swift`, and so is `Icon/FinderActionTemplate.svg`. A test fails when they no longer match the drawings in `Icon/AppIcon.icon/Assets`. The test does not see what you set in Icon Composer, such as the size of the cloud.
+The icon in the menu bar is a drawing of its own, `MenuBarIcon` in `Sources/FenceApp/PanelView.swift`. So is the picture of the Quick Action. It is there twice, black and white, because Finder does not color it to fit the menu. Its two drawings lie in `Icon/FinderAction/Assets.xcassets`. After a change, compile them, again with Xcode:
+
+```
+DEVELOPER_DIR=/Applications/Xcode.app xcrun actool "$PWD/Icon/FinderAction/Assets.xcassets" --compile "$PWD/Icon/FinderAction" --platform macosx --minimum-deployment-target 13.0
+```
+
+A test fails when these icons no longer match the drawings in `Icon/AppIcon.icon/Assets`. The test does not see what you set in Icon Composer, such as the size of the cloud.
 
 ## License
 

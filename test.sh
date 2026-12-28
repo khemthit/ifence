@@ -43,7 +43,7 @@ has '"Name" : "AppIcon"' "$(assetutil --info "$app/Contents/Resources/Assets.car
 quietly codesign --verify --strict --deep "$app"   # the compiler alone signs only the programs in it
 [ -n "${SIGN_IDENTITY:-}" ] || has '^Signature=adhoc$' "$(codesign -dv "$app" 2>&1)" || fail "the app is not signed ad hoc"
 has app-sandbox "$(codesign -d --entitlements - "$app" 2>&1)" && fail "the app must not be sandboxed"
-programs=(MacOS/iFence Helpers/ifence PlugIns/FinderAction.appex/Contents/MacOS/FinderAction)
+programs=(MacOS/iFence Helpers/ifence PlugIns/QuickAction.appex/Contents/MacOS/FinderAction)
 for program in "${programs[@]}"; do
     libraries="$(otool -L "$app/Contents/$program" | tail -n +2)"
     grep -vE '^[[:space:]]+(/System/Library|/usr/lib)/' <<< "$libraries" && fail "$program needs a library that macOS does not have"
@@ -55,18 +55,19 @@ SIGN_IDENTITY="no such certificate" ./build-app.sh "$temp" > "$temp/log" 2>&1 &&
 quietly codesign --verify --strict --deep "$app"   # still the one from before
 
 echo "== Quick Action in Finder"
-action="$app/Contents/PlugIns/FinderAction.appex" attributes=NSExtension.NSExtensionAttributes
+action="$app/Contents/PlugIns/QuickAction.appex" attributes=NSExtension.NSExtensionAttributes
 # With another role than Viewer, Finder takes away what the program does not give back, and that is the folder of the user.
 for setting in CFBundleIdentifier=local.ifence.finder CFBundleExecutable=FinderAction 'CFBundlePackageType=XPC!' LSMinimumSystemVersion=13.0 \
     'CFBundleDisplayName=Keep Out of iCloud…' NSExtension.NSExtensionPointIdentifier=com.apple.services NSExtension.NSExtensionPrincipalClass=FinderAction \
     $attributes.NSExtensionServiceRoleType=NSExtensionServiceRoleTypeViewer $attributes.NSExtensionServiceAllowsFinderPreviewItem=true \
-    $attributes.NSExtensionServiceFinderPreviewIconName=FinderActionTemplate "$attributes.NSExtensionServiceFinderPreviewLabel=Keep Out of iCloud…"; do
+    $attributes.NSExtensionServiceFinderPreviewIconName=FinderAction "$attributes.NSExtensionServiceFinderPreviewLabel=Keep Out of iCloud…"; do
     holds "$action" "$setting"
 done
 for version in CFBundleShortVersionString CFBundleVersion; do
     holds "$action" "$version=$(plutil -extract $version raw "$app/Contents/Info.plist")"
 done
-cmp -s Icon/FinderActionTemplate.svg "$action/Contents/Resources/FinderActionTemplate.svg" || fail "the Quick Action has no picture"
+cmp -s Icon/FinderAction/Assets.car "$action/Contents/Resources/Assets.car" || fail "the Quick Action has no picture"
+has '"Name" : "FinderAction"' "$(assetutil --info "$action/Contents/Resources/Assets.car")" || fail "the Quick Action names a picture that is not there"
 symbols="$(nm "$action/Contents/MacOS/FinderAction")"
 has ' _OBJC_CLASS_\$_FinderAction$' "$symbols" || fail "Info.plist names a class that is not in the Quick Action"
 has ' U _NSExtensionMain$' "$symbols" || fail "the Quick Action does not start as an extension"

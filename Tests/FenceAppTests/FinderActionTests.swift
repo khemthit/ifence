@@ -24,7 +24,7 @@ import Testing
     private func ask(with attachments: [NSItemProvider]?) async -> [String] {
         let log = Log(), item = NSExtensionItem(), action = FinderAction()
         item.attachments = attachments
-        action.place = URL(fileURLWithPath: "/Applications/iFence.app/Contents/PlugIns/FinderAction.appex")
+        action.place = URL(fileURLWithPath: "/Applications/iFence.app/Contents/PlugIns/QuickAction.appex")
         action.open = { folders, app, _, done in
             log.add("open \(folders.map(\.path).sorted()) with \(app.path)")
             DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { log.add("open now"); done?(nil, nil) }

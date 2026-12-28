@@ -20,14 +20,14 @@ programs="$(swift build -c release --product FenceApp "$@" --show-bin-path)"
 temp="$(mktemp -d "${TMPDIR:-/tmp}/ifence.XXXXXX")"
 trap 'rm -rf "$temp"' EXIT
 app="$temp/iFence.app"
-action="$app/Contents/PlugIns/FinderAction.appex"
+action="$app/Contents/PlugIns/QuickAction.appex"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources" "$action/Contents/MacOS" "$action/Contents/Resources"
 cp "$programs/FenceApp" "$app/Contents/MacOS/iFence"
 cp "$programs/FinderAction" "$action/Contents/MacOS/"
 cp "$programs/ifence" "$app/Contents/Helpers/"   # Settings puts a link to it into ~/.local/bin
 strip -S "$app/Contents/MacOS/iFence" "$app/Contents/Helpers/ifence" "$action/Contents/MacOS/FinderAction"   # the debugging information holds the path of this folder, and so your account name
 cp -X Icon/Assets.car Icon/AppIcon.icns LICENSE installer/_ifence "$app/Contents/Resources/"   # without attributes from iCloud, which codesign refuses
-cp -X Icon/FinderActionTemplate.svg "$action/Contents/Resources/"
+cp -X Icon/FinderAction/Assets.car "$action/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -90,7 +90,7 @@ cat > "$action/Contents/Info.plist" <<'PLIST'
 		<key>NSExtensionAttributes</key>
 		<dict>
 			<key>NSExtensionServiceAllowsFinderPreviewItem</key><true/>
-			<key>NSExtensionServiceFinderPreviewIconName</key><string>FinderActionTemplate</string>
+			<key>NSExtensionServiceFinderPreviewIconName</key><string>FinderAction</string>
 			<!-- What the menu says. The name above stands in System Settings, and Finder can know an older one until it is started again. -->
 			<key>NSExtensionServiceFinderPreviewLabel</key><string>Keep Out of iCloud…</string>
 			<!-- Never Editor: Finder would then remove what the program does not give back, and that is the folder. -->

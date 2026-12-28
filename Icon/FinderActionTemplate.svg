@@ -1,5 +1,0 @@
-<!-- The app icon in one color for the Quick Actions of Finder. Finder draws it 16 points wide. The bricks lie on half points, so they are sharp. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-<path d="M3.76 8A1.76 1.67 0 0 1 2 6.33A2.47 2.33 0 0 1 5.55 4.24A3.53 3.33 0 0 1 12.34 4.67A1.76 1.67 0 0 1 12.24 8Z"/>
-<path d="M2 9h7.5v2H2ZM10.5 9H14v2h-3.5ZM2 12h7.5v2H2ZM10.5 12H14v2h-3.5Z"/>
-</svg>
