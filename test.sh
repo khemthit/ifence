@@ -127,7 +127,7 @@ echo "== Install script"
 home="$temp/home"
 mkdir "$home"
 install() { HOME="$home" SHELL="$1" PATH="$2" HOMEBREW_PREFIX="${3:-}" ./install.sh 2>&1; }   # never into the Homebrew of this Mac
-tab() { TERM=dumb HOME="$home" PATH="$home/.local/bin:$PATH" zsh -f -s -- "$1" <<'END'   # what a new zsh shows after "ifence " and Tab, with that line in its settings
+tab() { env -i TERM=dumb HOME="$home" PATH="$home/.local/bin:$PATH" zsh -f -s -- "$1" <<'END'   # what a new zsh shows after "ifence " and Tab, with that line in its settings
 zmodload zsh/zpty zsh/zselect
 zpty shell zsh -f
 zpty -w shell "stty cols 200; $1"
@@ -154,7 +154,7 @@ mkdir -p "$temp/brew/$functions"
 output="$(install /bin/zsh "$home/.local/bin:$PATH" "$temp/brew")" || fail "installing with Homebrew: $output"
 has compdef "$output" && fail "zsh looks into the folder of Homebrew by itself: $output"
 cmp -s "$temp/brew/$functions/_ifence" "$home/.local/$functions/_ifence" || fail "install.sh does not use the folder of Homebrew"
-seen="$(tab "fpath=($temp/brew/$functions \$fpath); autoload -Uz compinit; compinit -i")"   # here only the file itself says what it completes
+seen="$(tab "fpath=($temp/brew/$functions \$fpath); autoload -Uz compinit; compinit -u")"   # here only the file itself says what it completes; -u: also with umask 002
 has '^check +-- [a-z]' "$seen" || fail "Tab does not offer the commands of ifence with the folder of Homebrew: $seen"
 echo "another program" > "$temp/another"
 ln -sf "$temp/another" "$temp/brew/$functions/_ifence"

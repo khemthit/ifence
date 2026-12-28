@@ -1,8 +1,8 @@
 import Foundation
 @testable import FenceCore
 
-/// A throw-away folder with its real path, removed when the test lets go of it. The windows of the last test may hold
-/// on to theirs until the program ends, so what is left then goes as well.
+/// A throw-away folder with its real path, removed when the test lets go of it. At the end of the program all of them are removed once more:
+/// the windows of the last test may hold on to theirs until then, and macOS can bring one back when it writes the settings of a test late.
 final class TempFolder {
     private static let lock = NSLock()
     private static var place = ProcessInfo.processInfo.environment["FENCE_PLACE"]
@@ -28,10 +28,7 @@ final class TempFolder {
         Self.lock.withLock { _ = Self.all.insert(path) }
     }
 
-    deinit {
-        try? FileManager.default.removeItem(atPath: path)
-        Self.lock.withLock { _ = Self.all.remove(path) }
-    }
+    deinit { try? FileManager.default.removeItem(atPath: path) }
 
     subscript(_ name: String) -> String { path + "/" + name }
 
