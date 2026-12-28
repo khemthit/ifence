@@ -1,6 +1,6 @@
 // Draws the picture behind the icons in the window of iFence.dmg. build-dmg.sh runs it.
 //
-// The window is 600 x 400 points. installer/DS_Store holds its size and puts the icons, 120 points wide,
+// The window is 600 x 400 points. installer/window-layout holds its size and puts the icons, 120 points wide,
 // at (160, 136) and (440, 136), measured from the top left. Finder can cover the lowest 60 points with its bars.
 import AppKit
 

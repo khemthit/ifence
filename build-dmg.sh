@@ -31,7 +31,7 @@ mkdir "$disk/.background"
 "$temp/background" "$disk/.background/background.tiff"
 # What Finder remembers of a window: its size, the places of the icons and the picture behind them.
 # It finds them by the names of the disk, the app and the picture, so those have to stay as they are.
-cp -X installer/DS_Store "$disk/.DS_Store"
+cp -X installer/window-layout "$disk/.DS_Store"
 # The icon of the disk, and the mark that tells Finder to look for it.
 cp -X Icon/AppIcon.icns "$disk/.VolumeIcon.icns"
 xattr -wx com.apple.FinderInfo 0000000000000000040000000000000000000000000000000000000000000000 "$disk"

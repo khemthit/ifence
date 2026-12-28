@@ -212,7 +212,7 @@ This runs everything that can be tested without iCloud. It takes a few minutes t
 | `Sources/FinderAction` | The Quick Action in Finder. It only hands the folders to the app |
 | `Tests` | Tests of the core and the tool, and of every page of the app |
 | `Icon` | The app icon. `AppIcon.icon` is the original, the other files are made from it, except `FinderActionTemplate.svg`, the small picture of the Quick Action. `AppIcon.png` is only the picture at the top of this page |
-| `installer` | The window of the disk image: its picture, and in `DS_Store` its size and the places of the icons. And `_ifence`, which tells zsh what the Tab key completes |
+| `installer` | The window of the disk image: its picture, and in `window-layout`, a `.DS_Store` of Finder, its size and the places of the icons. And `_ifence`, which tells zsh what the Tab key completes |
 
 `./build-app.sh` builds only the app, for this Mac, into `build/iFence.app`.
 
