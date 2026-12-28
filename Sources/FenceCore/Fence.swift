@@ -37,7 +37,7 @@ func fence(_ path: String, in root: String, exceptions: [String: ino_t] = [:], u
 
     let walker = try Walker(root: root, approvedOnly: true, exceptions: exceptions)
     walker.follow(path)
-    if let skipped = walker.scan.skipped.first { throw skipped.reason }
+    if let skipped = (walker.scan.skipped + walker.scan.unread).first { throw skipped.reason }   // it, or a folder above
     guard let item = walker.scan.matched.first, item.path == path, !isStopped() else { return nil }
 
     // Our mark goes first, so that a failure in between can still be undone. It stays after one: a watcher hears of

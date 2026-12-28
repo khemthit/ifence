@@ -39,7 +39,8 @@ public final class FolderWatch: @unchecked Sendable {
     private var isStarted = false
     /// Paths to look at, and whether to search what lies below them.
     private var pending: [String: Bool] = [:]
-    private var nextPass: DispatchTime?
+    /// Tests wait with it until nothing is planned any more.
+    var nextPass: DispatchTime?
     /// Folders with a rule file. Every pass looks at all of them: when such a folder moves away, no event names the file.
     private var ruleFolders: Set<String> = []
     /// Those whose rules have exceptions, cannot be read, or had exceptions until a change that nobody has approved yet,
@@ -53,6 +54,8 @@ public final class FolderWatch: @unchecked Sendable {
     /// News that is not reported yet, because somebody may be saving right now.
     private var unsettled: Rules?
     private var access: Reason?
+    /// Folders nobody could look into. When the content of one arrives from iCloud, macOS only speaks of new flags.
+    private var unread: Set<String> = []
     private var reported: Set<Skipped> = []
 
     private struct Rules: Equatable {
@@ -110,8 +113,10 @@ public final class FolderWatch: @unchecked Sendable {
                 isReviewDue = true
                 delay = 1   // editors save in several steps, and the file may be missing in between
             } else {
-                // The flags tell little about what happened, so a folder is always searched: it may have been moved here.
-                pending[event.path] = (pending[event.path] ?? false) || event.isFolder
+                // A folder may have been moved here, so it is searched. Not for new dates: when a big folder has left iCloud, the
+                // ones above it get some every few seconds, for hours.
+                let searchesBelow = event.isFolder && (!event.changesOnlyDates || unread.contains(event.path))
+                pending[event.path] = (pending[event.path] ?? false) || searchesBelow
             }
         }
         schedule(after: delay)
@@ -149,6 +154,8 @@ public final class FolderWatch: @unchecked Sendable {
                 if isStopped { return }
             }
             for folder in ruleFolders { walker.follow(folder) }
+            unread = walker.searched.contains(root) ? [] : unread.subtracting(walker.searched)
+            unread.formUnion(walker.scan.unread.map(\.path))
             if walker.searched.contains(root) { report(access: walker.scan.unread.first { $0.path == root }?.reason) }
             guard access == nil else { return }
             let files = walker.scan.ruleFiles
@@ -169,6 +176,7 @@ public final class FolderWatch: @unchecked Sendable {
             let waiting = files.filter { $0.state != .approved && realPath($0.folder) == $0.folder }
             report(Rules(waiting: waiting.sorted { $0.path < $1.path }, missing: files.isEmpty ? .all : hadOwnRules && own == nil ? .main : nil))
         } catch {
+            unread.insert(root)
             report(access: error as? Reason ?? .system(EIO))
         }
     }
@@ -223,7 +231,10 @@ public final class FolderWatch: @unchecked Sendable {
                 reported = reported.filter { $0.path != done.path }
                 handler(.fenced(done))
             } catch {
-                report(Skipped(item.path, in: root, error))
+                let skipped = Skipped(item.path, in: root, error)
+                // Perhaps a folder above is only in iCloud for a moment. One more look finds the item, or that folder.
+                if !reported.contains(skipped) { pending[item.path] = false; schedule(after: 0.2) }
+                report(skipped)
             }
         }
     }
@@ -265,6 +276,8 @@ private final class EventStream {
         /// Events were lost, or the watched folder or one above it was moved, deleted or made again.
         var changesEverything: Bool { flags & (kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagRootChanged) != 0 }
         var isFolder: Bool { flags & kFSEventStreamEventFlagItemIsDir != 0 }
+        /// Dates or flags of a folder. Everything else has a sign of its own, also a change of who may read it.
+        var changesOnlyDates: Bool { flags == kFSEventStreamEventFlagItemIsDir | kFSEventStreamEventFlagItemInodeMetaMod }
     }
 
     private final class Handler {

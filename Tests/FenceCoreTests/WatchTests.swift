@@ -84,7 +84,7 @@ private func wait(_ seconds: Double = 60, until isDone: () -> Bool) -> Bool {
         #expect(temp.isUntouched("app/node_modules/p1/node_modules"))
     }
 
-    @Test func findsItemsInAFolderThatWasMovedIn() throws {
+    @Test(arguments: [false, true]) func findsItemsInAFolderThatWasMovedIn(getsNewDates: Bool) throws {
         temp.file("watched/.icloudignore", "node_modules/\n"); try approve("watched")
         temp.folder("outside/project/deep/node_modules/a")
         let watch = try watch(temp["watched"])
@@ -92,6 +92,7 @@ private func wait(_ seconds: Double = 60, until isDone: () -> Bool) -> Bool {
         temp.folder("watched/x/node_modules")
         try #require(wait { temp.isFenced("watched/x/node_modules") })
         rename(temp["outside/project"], temp["watched/project"])
+        if getsNewDates { utimes(temp["watched/project"], nil) }   // macOS may say both at once
         try #require(wait { temp.isFenced("watched/project/deep/node_modules") })
     }
 
@@ -539,6 +540,77 @@ private func wait(_ seconds: Double = 60, until isDone: () -> Bool) -> Bool {
         rename(temp["app/node_modules/deep/.x.icloud"], temp["app/node_modules/deep/x"])
         try #require(wait { temp.isFenced("app/node_modules") })
         #expect(seen.skipped.count == 1)
+    }
+
+    /// When a big folder has left iCloud, the ones above it get new dates every few seconds, for hours. A look at everything in them
+    /// each time would keep the Mac busy. The sign of a look: it fences a file that has lost its second name since the last one.
+    @Test(arguments: [false, true]) func looksIntoNoFolderForItsDates(wasOnlyInICloud: Bool) throws {
+        temp.file("root/.icloudignore", "*.bin\nnode_modules/\n"); try approve("root")
+        temp.file("new/a/b/1.bin"); link(temp["new/a/b/1.bin"], temp["1"])
+        temp.file("root/b/2.bin"); link(temp["root/b/2.bin"], temp["2"])
+        temp.folder("new/a/node_modules")
+        if wasOnlyInICloud { temp.evict("new/a") }
+        rename(temp["new"], temp["root/x"])   // for some seconds macOS calls a folder new, but not one that came inside another
+        let watch = try watch(temp["root"])
+        defer { watch.stop() }
+        try #require(wait { !seen.all.isEmpty })   // the first look is over
+        lchflags(temp["root/x/a"], 0)
+        try #require(wait { temp.isFenced("root/x/a/node_modules") })
+        /// macOS tells everything in order, so the watch has seen to what happened before as well.
+        func catchUp(with folder: String) throws {
+            temp.folder(folder + "/node_modules")
+            try #require(wait { temp.isFenced(folder + "/node_modules") })
+            watch.queue.sync { }
+        }
+        try catchUp(with: "root/c")
+        unlink(temp["1"]); unlink(temp["2"])   // the watch hears of nothing outside
+        utimes(temp["root/x/a"], nil)
+        try catchUp(with: "root/d")
+        // Both are fenced when macOS has lost events, because the watch then looks at everything.
+        #expect(temp.isUntouched("root/x/a/b/1.bin") || temp.isFenced("root/b/2.bin"))
+        watch.rescan()
+        try #require(wait { temp.isFenced("root/x/a/b/1.bin") })
+    }
+
+    /// macOS says no more about it than about new dates. The first case is the watched folder itself.
+    @Test(arguments: ["here/root", "here/root/a"]) func looksIntoAFolderThatWasOnlyInICloud(name: String) throws {
+        temp.file("new/root/.icloudignore", "node_modules/\n"); try approve("new/root")
+        temp.folder("new/root/a/b/node_modules")
+        rename(temp["new"], temp["here"])   // as above
+        temp.evict(name)
+        let watch = try watch(temp["here/root"])
+        defer { watch.stop() }
+        try #require(wait { !seen.all.isEmpty })   // the first look is over
+        lchflags(temp[name], 0)
+        try #require(wait { temp.isFenced("here/root/a/b/node_modules") })
+        #expect(seen.access == (name == "here/root" ? [.notDownloaded, nil] : []))
+    }
+
+    /// The folder above is only in iCloud for a moment while the watch is at work, and back before its next look.
+    @Test(arguments: ["here/root", "here/root/a"]) func triesAgainWhenTheFolderAboveWasGoneForAMoment(name: String) throws {
+        temp.file("new/root/.icloudignore", "node_modules/\n"); try approve("new/root")
+        temp.folder("new/root/a/1/node_modules"); temp.folder("new/root/a/2/node_modules")
+        rename(temp["new"], temp["here"])   // as above
+        let folder = temp[name]
+        let watch = try FolderWatch(root: temp["here/root"]) { [seen] event in
+            if case .fenced = event, seen.fenced.isEmpty { lchflags(folder, UInt32(UF_NODUMP)) }
+            if case .skipped = event { lchflags(folder, 0) }
+            seen.add(event)
+        }
+        defer { watch.stop() }
+        watch.rescan()
+        try #require(wait { seen.fenced.count == 2 })
+        #expect(seen.skipped.count == 1)
+    }
+
+    /// Otherwise one folder that is not fully downloaded would keep the Mac busy.
+    @Test func comesToRestWhenSomethingCannotBeFenced() throws {
+        temp.file("root/.icloudignore", "node_modules/\n"); try approve("root")
+        temp.file("root/a/node_modules/1"); temp.evict("root/a/node_modules/1")
+        let watch = try watch(temp["root"])
+        defer { watch.stop() }
+        try #require(wait { !seen.skipped.isEmpty })
+        try #require(wait { watch.queue.sync { watch.nextPass == nil } })
     }
 
     @Test func endsWhenTheFolderIsMovedAndTouchesNoOther() throws {
