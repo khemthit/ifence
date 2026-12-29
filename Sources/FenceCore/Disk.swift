@@ -87,6 +87,8 @@ enum Disk {
         let size: Int64
         let device: dev_t
         let inode: ino_t
+        /// When it was made, in seconds. iCloud knows no smaller parts.
+        let born: Int
         /// Its content is only in iCloud.
         let isDataless: Bool
         let hasSecondName: Bool
@@ -102,6 +104,7 @@ enum Disk {
             size = status.st_size
             device = status.st_dev
             inode = status.st_ino
+            born = status.st_birthtimespec.tv_sec
             isDataless = status.st_flags & datalessFlags != 0
             hasSecondName = kind == .file && status.st_nlink > 1
         }

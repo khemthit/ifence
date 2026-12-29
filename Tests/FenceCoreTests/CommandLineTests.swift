@@ -55,6 +55,14 @@ import Testing
         }
     }
 
+    @Test func checkTellsWhatICloudHasRenamed() throws {
+        temp.file(".icloudignore", "node_modules/\n"); temp.fence("a/node_modules", at: "2026-01-01T10:00:00Z"); temp.file("a/node_modules/b", "12345")
+        #expect(try !ifence("check").output.contains("Renamed by iCloud"))
+        temp.bounce("a/node_modules", to: 2)
+        let shown = try ifence("check")
+        #expect(shown.output.contains("\nRenamed by iCloud: 1 item\n  a/node_modules 2, before: a/node_modules\n"), "\(shown.output)")
+    }
+
     /// Whoever takes an exception out here has to see what the rules further up do then.
     @Test func showsWhatApprovedRulesFurtherUpMatch() throws {
         temp.file("p/.icloudignore", "build/\n"); temp.file("p/a/.icloudignore", "dist/\n")

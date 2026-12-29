@@ -95,6 +95,17 @@ extension TempFolder {
         try! Disk.set(Attribute.ignore, to: "1", on: self[item])
     }
 
+    /// What iCloud does when it gets a folder from its server while the one here is out already: that one gets a number, and both were made
+    /// in the same second. `mark`: when iFence has marked the new one, if it has.
+    func bounce(_ item: String, to number: Int, mark: String? = nil) {
+        let born = try! FileManager.default.attributesOfItem(atPath: self[item])[.creationDate] as! Date
+        rename(self[item], self["\(item) \(number)"])
+        if let mark { fence(item, at: mark) } else { folder(item) }
+        setBirth(item, Date(timeIntervalSince1970: born.timeIntervalSince1970.rounded(.down)))
+    }
+
+    func setBirth(_ item: String, _ date: Date) { try! FileManager.default.setAttributes([.creationDate: date], ofItemAtPath: self[item]) }
+
     func attribute(_ name: String, _ item: String) -> String? {
         var value = [UInt8](repeating: 0, count: 256)
         let count = getxattr(item.isEmpty ? path : self[item], name, &value, value.count, 0, XATTR_NOFOLLOW)

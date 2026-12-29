@@ -63,7 +63,7 @@ struct FolderPage: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in follow() }
         .onReceive(NotificationCenter.default.publisher(for: .folderFromFinder)) { _ in pause() }
         // A screen reader says nothing by itself about what changes elsewhere on the page.
-        .onChange(of: plan.status.title) { if !plan.isCalm { announce($0) } }   // there it is only the name
+        .onChange(of: plan.status.title) { if !plan.isCalm || plan.status.sign == .warns { announce($0) } }   // else it is only the name
         .onChange(of: plan.message) { if let message = $0 { announce(message) } }
         .onChange(of: plan.result) { if let result = $0 { announce(result) } }
         .onChange(of: login.text) { announce($0) }
@@ -204,6 +204,17 @@ struct FolderPage: View {
             // Whoever has chosen something is asked about that, and about nothing else.
             let exceptions = plan.exceptions.filter { $0.news == nil }, offers = plan.whole != nil ? [] : plan.rows.filter { $0.news == nil && $0.isOffer }
             if !news.isEmpty { part("What has changed") { lines(news) } }
+            if let renamed = plan.isReview ? plan.watched?.renamed : nil, !renamed.isEmpty {
+                part("Renamed by iCloud", "Wait until iCloud has finished syncing, or it can happen again. Then look in Finder at the folders with this name, with and without a number. Keep the one with your files, delete the others, and give it its old name.") {
+                    ForEach(renamed) { one in
+                        HStack(spacing: 8) {
+                            Line(path: one.path, name: one.name, words: "before: " + folderName(one.formerPath))
+                            FinderButton(name: one.name, isNear: true) { reveal(one.path) }
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 4)
+                    }
+                }
+            }
             ForEach(plan.gone) { list in
                 part("From the list in “\(list.name)”") {
                     ForEach(list.entries) { entry($0, badge: "Taken off") }

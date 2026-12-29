@@ -36,19 +36,23 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         /// Rule files that wait for the user.
         var review: [RuleFile] = []
         var problem: Problem?
+        /// What iCloud has given another name.
+        var renamed: [Renamed] = []
         /// Where it is now, when it was moved.
         var newPlace: String?
         /// Looked at since the launch.
         var isKnown = false
 
-        var needsAttention: Bool { problem != nil || !review.isEmpty }
+        var needsAttention: Bool { problem != nil || !review.isEmpty || !renamed.isEmpty }
         /// What is wrong with it, in very few words.
         var trouble: String {
             switch problem {
             case .gone: return newPlace == nil ? "Moved or deleted" : "Moved or renamed"
             case .access: return "Cannot be read"
             case .noRules: return "Its list is gone"
-            case nil: return canReview ? "Its list was changed" : "Its list cannot be read"
+            case nil:
+                if review.isEmpty { return "iCloud renamed \(renamed.count == 1 ? "a folder" : count(renamed.count, "folder"))" }
+                return canReview ? "Its list was changed" : "Its list cannot be read"
             }
         }
         /// Whether approving would help. Rules that are only in iCloud cannot be shown, let alone approved.
@@ -377,12 +381,18 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
                 var folder = Folder(path: path, items: scan.fenced,
                                     skipped: scan.skipped + scan.unreadable + scan.matched.compactMap { refused[$0.path] },
                                     review: scan.ruleFiles.filter { $0.state != .approved },
-                                    problem: scan.ruleFiles.isEmpty || lacksOwnRules ? .noRules : nil, isKnown: true)
+                                    problem: scan.ruleFiles.isEmpty || lacksOwnRules ? .noRules : nil, renamed: scan.renamed, isKnown: true)
+                let known = Set(folders[index].renamed.map(\.formerPath)), news = scan.renamed.filter { !known.contains($0.formerPath) }
                 if case .access = folders[index].problem {
                     watch(path)   // it gave up, and no event tells that the folder can be read again
                     if !isPaused, watches[path]?.watch == nil { folder.problem = folders[index].problem }   // it has not even started
                 }
                 if folders[index] != folder { folders[index] = folder }
+                if let one = news.first {
+                    notify(news.count == 1
+                        ? Notice(folder: path, title: "iCloud has renamed “\(shortName(one.formerPath))”", body: "Its files are now in “\(folderName(one.path))”. Open iFence to see what helps.")
+                        : Notice(folder: path, title: "iCloud has renamed \(news.count) folders in “\(name(of: path))”", body: "Their files are now in folders with a number at the end. Open iFence to see what helps."))
+                }
             case .failure(let error):
                 report(error, for: path)
             }

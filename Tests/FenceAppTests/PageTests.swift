@@ -717,6 +717,22 @@ extension ScreenTests {
         #expect(ui.shows("website/.next") && temp.isFenced("Projects/website/.next"))   // now it stands below its line again
     }
 
+    /// The page says what has happened and how to put it right, and the ticks go on as on every day.
+    @Test func iCloudHasRenamedSomething() async throws {
+        try await addProjects()
+        temp.bounce("Projects/website/node_modules", to: 2, mark: "2026-01-01T10:05:00Z")
+        model.refresh()
+        let outside = Outside(), (_, ui) = window(outside)
+        try await see(ui, "iCloud has renamed “website/node_modules”", "Its files are now in “node_modules 2”, where your tools do not look for them. See below.", "Renamed by iCloud",
+                      "Wait until iCloud has finished syncing, or it can happen again.", "website/node_modules 2", "before: node_modules", as: "33-renamed")
+        #expect(ui.press("Show website/node_modules 2 in Finder") && outside.revealed == [temp["Projects/website/node_modules 2"]])
+        #expect(!ui.shows("Accept the Changes") && !ui.shows("Save"))
+        rmdir(temp["Projects/website/node_modules"]); rename(temp["Projects/website/node_modules 2"], temp["Projects/website/node_modules"])
+        model.refresh()
+        try await see(ui, "are kept out of iCloud. New ones stay out too.")
+        #expect(await ui.wait { !ui.shows("Renamed by iCloud") && !ui.shows("node_modules 2") })
+    }
+
     @Test func aListThatIsGoneIsOfferedAgain() async throws {
         temp.folder("Projects/dist")
         try await world.add("Projects", rules: "dist/\n*.log\n")

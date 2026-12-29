@@ -43,6 +43,17 @@ public struct Skipped: Hashable, Sendable, Identifiable {
     }
 }
 
+/// A folder that is out of iCloud and got another name from iCloud, because iCloud put a folder with the old name beside it.
+public struct Renamed: Hashable, Sendable, Identifiable {
+    public let path: String
+    /// The path below the folder that was scanned.
+    public let name: String
+    /// Where it was before. Now a folder lies there that iCloud has made.
+    public let formerPath: String
+
+    public var id: String { path }
+}
+
 /// What the rules below a folder do, as they are written now. Looking changes nothing.
 public struct Scan: Sendable {
     public let root: String
@@ -59,6 +70,8 @@ public struct Scan: Sendable {
     public internal(set) var outDespiteException: Set<String> = []
     /// Matched, but cannot be fenced.
     public internal(set) var skipped: [Skipped] = []
+    /// Fenced, and under another name than before. Its files are not where the user and the tools look for them.
+    public private(set) var renamed: [Renamed] = []
     /// Folders nobody could look into.
     public internal(set) var unread: [Skipped] = []
 
@@ -77,6 +90,23 @@ public struct Scan: Sendable {
         excepted.sort { $0.path < $1.path }
         skipped.sort { $0.path < $1.path }
         unread.sort { $0.path < $1.path }
+        renamed = Self.renamed(of: fenced)
+    }
+
+    /// While iCloud removes what was fenced, its server can send the folder once more. macOS then gives the one here a number, `node_modules 2`,
+    /// and puts the other one in its place. That one was made in the same second, but has no mark or one from another time: a copy that
+    /// somebody makes takes the mark along. iCloud can do it several times, and only one of them has the files.
+    private static func renamed(of fenced: [Item]) -> [Renamed] {
+        var found: [String: Item] = [:]
+        for item in fenced where item.isFolder {
+            guard let space = item.path.utf8.lastIndex(of: UInt8(ascii: " ")), let number = Int(item.path[item.path.index(after: space)...]), number > 1 else { continue }
+            let former = String(item.path[..<space])
+            guard item.size > found[former]?.size ?? 0, let other = try? Disk.info(former), other.kind == .folder, other.born == (try? Disk.info(item.path))?.born,
+                  (try? Disk.attribute(Attribute.fenced, of: former)) != (try? Disk.attribute(Attribute.fenced, of: item.path)),
+                  item.size > (try? Disk.size(of: former, complete: false)) ?? 0 else { continue }
+            found[former] = item
+        }
+        return found.map { Renamed(path: $1.path, name: $1.name, formerPath: $0) }.sorted { $0.path < $1.path }
     }
 
     fileprivate init(empty root: String) { self.root = root }

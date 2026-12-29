@@ -88,6 +88,11 @@ func show(_ scan: Scan) {
     list("Skipped", scan.skipped)
     list("Fenced already", scan.fenced.filter { $0.rule != nil })
     list("No rule \(scan.readsAllRules ? "matches any more" : "that can be read matches"), but they stay fenced", scan.fenced.filter { $0.rule == nil })
+    if !scan.renamed.isEmpty {
+        print("\nRenamed by iCloud: \(count(scan.renamed.count, "item"))")
+        for item in scan.renamed { print("  \(clean(item.name)), before: \(clean(relativePath(item.formerPath, in: folder)))") }
+        print("Wait until iCloud has finished syncing. Then keep the folder with your files, delete the others with this name, and give it its old name.")
+    }
     list("Folders that could not be searched", scan.unread)
     if scan.matched.isEmpty, above.isEmpty { print("\nNothing to remove from iCloud now.") }
     if let item = ignoredItem(around: folder) {

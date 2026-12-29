@@ -48,6 +48,11 @@ extension Plan {
             }
             return Status(title: list + " was changed", sign: .warns, words: place + "That happened in another app or on another Mac. iFence waits for you. Until you decide, " + new)
         }
+        if let one = folder.renamed.first {
+            return folder.renamed.count == 1
+                ? Status(title: "iCloud has renamed “\(shortened(shortName(one.formerPath)))”", sign: .warns, words: "Its files are now in “\(folderName(one.path))”, where your tools do not look for them. See below.")
+                : Status(title: "iCloud has renamed \(folder.renamed.count) folders", sign: .warns, words: "Their files are now in folders with a number at the end, where your tools do not look for them. See below.")
+        }
         if !folder.isKnown { return Status(title: name, words: "Looking through it…") }
         let items = folder.items, number = items.isEmpty ? "" : Self.total(items), are = items.count == 1 ? ", is" : ", are"
         if model.isPaused {

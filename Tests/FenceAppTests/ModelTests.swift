@@ -621,6 +621,57 @@ private final class Opened: @unchecked Sendable {
         #expect(temp.isFenced("Projects/node_modules"))
     }
 
+    /// The user has to act, because nothing else gives the folder its name back. iFence itself renames nothing.
+    @Test func aFolderThatICloudRenamesIsReportedOnce() async throws {
+        for name in ["a", "b"] { temp.file("Projects/\(name)/node_modules/x", "12345") }
+        try await world.add("Projects")
+        try #require(await wait { model.itemCount == 2 })
+        temp.bounce("Projects/a/node_modules", to: 2, mark: "2026-01-01T10:05:00Z")
+        model.refresh()
+        try #require(await wait { model.state == .attention && world.folder("Projects")?.trouble == "iCloud renamed a folder" })
+        #expect(world.notices == [Notice(folder: temp["Projects"], title: "iCloud has renamed “a/node_modules”", body: "Its files are now in “node_modules 2”. Open iFence to see what helps.")])
+        // Once more, as long as iCloud is at it. That is no news.
+        temp.bounce("Projects/a/node_modules", to: 3, mark: "2026-01-01T10:06:00Z")
+        model.refresh()
+        try #require(await wait { model.itemCount == 4 })
+        #expect(world.notices.count == 1 && temp.isFenced("Projects/a/node_modules 2"))
+        temp.bounce("Projects/b/node_modules", to: 2, mark: "2026-01-01T10:07:00Z")
+        model.refresh()
+        try #require(await wait { world.notices.count == 2 && world.folder("Projects")?.trouble == "iCloud renamed 2 folders" })
+        #expect(world.notices.last?.title == "iCloud has renamed “b/node_modules”")
+        // The user puts it right in Finder.
+        for name in ["a", "b"] { rmdir(temp["Projects/\(name)/node_modules"]); rename(temp["Projects/\(name)/node_modules 2"], temp["Projects/\(name)/node_modules"]) }
+        model.refresh()
+        try #require(await wait { model.state == .normal })
+        #expect(world.notices.count == 2)
+        // Later, it is news again.
+        temp.bounce("Projects/a/node_modules", to: 2, mark: "2026-01-01T10:08:00Z")
+        model.refresh()
+        #expect(await wait { world.notices.count == 3 && model.state == .attention })
+    }
+
+    @Test func manyFoldersThatICloudRenamesAreOneNotification() async throws {
+        for name in ["a", "b"] { temp.file("Projects/\(name)/node_modules/x", "12345") }
+        try await world.add("Projects")
+        try #require(await wait { model.itemCount == 2 })
+        model.setPaused(true)
+        for name in ["a", "b"] { temp.bounce("Projects/\(name)/node_modules", to: 2) }
+        model.refresh()
+        try #require(await wait { !world.notices.isEmpty })
+        #expect(world.notices.map(\.title) == ["iCloud has renamed 2 folders in “Projects”"] && world.notices[0].body == "Their files are now in folders with a number at the end. Open iFence to see what helps.")
+    }
+
+    /// A list that waits for a yes lets new items go to iCloud, so that comes first.
+    @Test func aChangedListIsSaidBeforeARenamedFolder() async throws {
+        temp.file("Projects/node_modules/x", "12345")
+        try await world.add("Projects")
+        try #require(await wait { model.itemCount == 1 })
+        temp.bounce("Projects/node_modules", to: 2, mark: "2026-01-01T10:05:00Z")
+        temp.file("Projects/.icloudignore", "node_modules/\ndist/\n")
+        try #require(await wait { world.folder("Projects")?.renamed.count == 1 && world.folder("Projects")?.review.count == 1 })
+        #expect(world.folder("Projects")?.trouble == "Its list was changed")
+    }
+
     /// Renamed once more, and then back to where it was. Nobody has to show iFence anything for that.
     @Test func aFolderThatIsBackGoesOn() async throws {
         try await world.add("Projects")

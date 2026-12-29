@@ -221,6 +221,57 @@ import Testing
         #expect(try Scan(of: temp.path).ruleFiles.map(\.state) == [.approved])   // lies above, not part of this undo
     }
 
+    // MARK: renamed by iCloud
+
+    private func fenced(_ name: String, holding text: String = "12345") { temp.fence(name, at: "2026-01-01T10:00:00Z"); temp.file(name + "/a", text) }
+    private func renamed() throws -> [[String]] { try Scan(of: temp.path).renamed.map { [$0.name, relativePath($0.formerPath, in: temp.path)] } }
+
+    /// Whether iFence has marked the new one or not, and whichever rule matches the new name.
+    @Test(arguments: [nil, "2026-01-01T10:05:00Z"] as [String?], ["node_modules/\n", "node_modules*/\n", "other/\n"])
+    func findsAFolderThatICloudHasRenamed(mark: String?, rules: String) throws {
+        temp.file(".icloudignore", rules); fenced("a/node_modules"); fenced("b/node_modules")
+        #expect(try renamed().isEmpty)
+        temp.bounce("a/node_modules", to: 2, mark: mark)
+        let before = temp.snapshot(changeTimes: true)
+        #expect(try renamed() == [["a/node_modules 2", "a/node_modules"]])
+        #expect(temp.snapshot(changeTimes: true) == before)
+    }
+
+    /// As it was on a real Mac: at the end there were five, and iCloud had left something that it could not delete in the newest one.
+    @Test func theOneWithTheFilesCountsWhenICloudDoesItAgain() throws {
+        fenced("node_modules", holding: String(repeating: "x", count: 5_000))
+        temp.bounce("node_modules", to: 2, mark: "2026-01-01T10:05:00Z")
+        for number in 3...12 {
+            if number == 5 { temp.file("node_modules/left", "12345678") }
+            temp.bounce("node_modules", to: number, mark: number == 12 ? nil : "2026-01-01T10:\(number + 10):00Z")
+        }
+        temp.file("node_modules/esbuild/bin/esbuild", "123"); temp.evict("node_modules/esbuild/bin/esbuild")
+        #expect(try renamed() == [["node_modules 2", "node_modules"]])
+    }
+
+    /// Somebody made these, or nothing has to be done about them.
+    @Test func whatOthersHaveNumberedIsLeftAlone() throws {
+        for name in ["copy", "again", "empty", "used", "file", "alone 2", "word two", "1", "one"] { fenced(name) }
+        // Finder takes the mark and the time along when it keeps both.
+        #expect(try run("/bin/cp", ["-Rp", temp["copy"], temp["copy 2"]]).status == 0)
+        temp.file("copy 2/b")
+        temp.setBirth("copy", Date(timeIntervalSince1970: 1_750_000_000)); temp.setBirth("copy 2", Date(timeIntervalSince1970: 1_750_000_000))
+        // A tool made it anew, long after the other one.
+        rename(temp["again"], temp["again 2"]); temp.folder("again"); temp.setBirth("again", Date(timeIntervalSince1970: 1_750_000_000))
+        // Nothing was in it.
+        unlink(temp["empty/a"]); temp.bounce("empty", to: 2)
+        // The user has installed everything again.
+        temp.bounce("used", to: 2); temp.file("used/a", "123456")
+        // No folder is in its place.
+        temp.bounce("file", to: 2); rmdir(temp["file"]); temp.file("file")
+        temp.setBirth("file", try #require(FileManager.default.attributesOfItem(atPath: temp["file 2"])[.creationDate] as? Date))
+        // Not a number that iCloud gives.
+        temp.bounce("one", to: 1)
+        #expect(try renamed().isEmpty)
+        temp.bounce("alone 2", to: 2)
+        #expect(try renamed() == [["alone 2 2", "alone 2"]])
+    }
+
     /// `node_modules 2` comes between a folder and its content in the order of names.
     @Test func undoCountsWhatLiesInsideOnlyOnce() throws {
         temp.file(".icloudignore", "node_modules*/\n")
